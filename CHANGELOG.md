@@ -6,3 +6,5 @@
 - No polling, timers, compass sampling, GPS, analytics or network access.
 - Printed compass scale only; real sensors and AOD are planned for later releases.
 
+
+- Ревизия 3: классический API 1.x, объединённый статический фон, независимая диагностика виджетов. Физический тест на T-Rex 3 Pro 48 мм успешно показал стрелки, подсветку и русскую дату. Отладочный журнал оставлен для первой версии; сеть отсутствует.

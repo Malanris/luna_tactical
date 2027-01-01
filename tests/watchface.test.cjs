@@ -11,7 +11,7 @@ function render(lang) {
   let face;
   let widgets = [];
   const ctx = {WatchFace: f => face=f, hmSetting: {getLanguage:()=>lang}, hmUI:{
-    show_level:{ONLY_NORMAL:1}, widget:{IMG:"IMG", IMG_WEEK:"IMG_WEEK", IMG_DATE:"IMG_DATE", TIME_POINTER:"TIME_POINTER"},
+    show_level:{ONLY_NORMAL:1}, widget:{FILL_RECT:"FILL_RECT",IMG:"IMG", IMG_WEEK:"IMG_WEEK", IMG_DATE:"IMG_DATE", TIME_POINTER:"TIME_POINTER"},
     align:{LEFT:0}, createWidget:(type,opts)=>widgets.push({type,opts})}};
   vm.runInNewContext(fs.readFileSync(path.join(root,"watchface","index.js"),"utf8"),ctx);
   face.onInit(); face.build(); face.onDestroy();
@@ -47,10 +47,11 @@ test("Russian and fallback languages",()=>{
   assert.ok(other.find(x=>x.type==="IMG_WEEK").opts.week_en.every(n=>n.includes("week_en")));
 });
 test("full size artwork and correct alpha",()=>{
-  for(const [name,mode] of [["dial.png",2],["lume.png",6]]) {
+  for(const [name,mode] of [["dial.png",2],["dial-runtime.png",2],["lume.png",6]]) {
     const b=fs.readFileSync(path.join(assets,name));
     assert.equal(b.readUInt32BE(16),480);assert.equal(b.readUInt32BE(20),480);
     assert.equal(b[25],mode);
   }
 });
+
 

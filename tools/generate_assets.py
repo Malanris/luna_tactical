@@ -119,6 +119,7 @@ for h in range(12):
         cap=capsule(10,24,GREEN).rotate(-a,Image.Resampling.BICUBIC,expand=True)
         x,y=polar(196,a); marks.alpha_composite(cap,(round(x*S-cap.width/2),round(y*S-cap.height/2)))
 marks480=finish(marks,OUT/"lume.png")
+runtime=bg480.copy(); runtime.alpha_composite(marks480); runtime.convert("RGB").save(OUT/"dial-runtime.png",optimize=True)
 
 def hand(name,w,h,pivot,length,body):
     im=canvas(w,h); d=ImageDraw.Draw(im); cx=w/2; py=pivot
@@ -169,4 +170,5 @@ preview.alpha_composite(hub480,(227,227))
 preview.save(ROOT/"docs"/"preview.png",optimize=True)
 preview.resize((144,144),Image.Resampling.LANCZOS).save(OUT/"icon.png",optimize=True)
 print("Created",len(list(OUT.rglob("*.png"))),"original PNG assets.")
+
 
