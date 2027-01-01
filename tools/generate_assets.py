@@ -172,3 +172,110 @@ preview.resize((144,144),Image.Resampling.LANCZOS).save(OUT/"icon.png",optimize=
 print("Created",len(list(OUT.rglob("*.png"))),"original PNG assets.")
 
 
+
+# Outdoor Sensors 0.2.0. Keep the 0.1.0 dial and place four compact complications.
+OUTDOOR=OUT/"outdoor"
+OUTDOOR.mkdir(exist_ok=True)
+FIELD="#111510"
+INK="#e0ddc9"
+def dash(d,x,y):
+    line(d,(x-4,y),(x+4,y),"#989b88",1.8)
+def panel_circle(d,x,y,r):
+    d.ellipse(box(x-r,y-r,x+r,y+r),fill="#101410",outline="#8b907c",width=round(1.2*S))
+    d.ellipse(box(x-r+2.2,y-r+2.2,x+r-2.2,y+r-2.2),outline="#30392c",width=S)
+def comp_background(lang):
+    im=runtime.resize((480*S,480*S),Image.Resampling.BICUBIC).convert("RGBA")
+    d=ImageDraw.Draw(im)
+    for x in (139,341): panel_circle(d,x,235,46)
+    # Mountain motif, line-art engravings: no placeholder data built into art.
+    d.line([pt(122,207),pt(135,193),pt(141,200),pt(146,196),pt(157,207)],fill="#8f9a80",width=2*S)
+    text(d,139,216,"ВЫСОТА" if lang=="ru" else "ALTITUDE",11,"#aab39b")
+    text(d,139,265,"м" if lang=="ru" else "m",13,"#b8c3a4")
+    text(d,341,265,"ПОГОДА" if lang=="ru" else "WEATHER",11,"#aab39b")
+    # Value apertures use an opaque uniform matching surface under digit images.
+    d.rectangle(box(102,225,176,254),fill=FIELD)
+    d.rectangle(box(304,225,378,255),fill=FIELD)
+    dash(d,139,240); dash(d,341,240)
+    # Pressure and power, compact lower sub-registers with explicit units.
+    for a in [(100,283,183,309),(297,283,380,309)]:
+        rr(d,a,4,"#0a0d09","#626b54",1)
+        rr(d,(a[0]+2,a[1]+2,a[2]-2,a[3]-2),3,FIELD)
+    text(d,171,297,"hPa",10,"#aab39b")
+    text(d,369,297,"%",13,"#aab39b")
+    # Battery pictogram beside its reading on the bottom right.
+    rr(d,(305,290,316,302),1,None,"#aab39b",.8); d.rectangle(box(316,294,318,298),fill="#aab39b")
+    line(d,(307,296),(312,296),"#aab39b",1)
+    dash(d,131,296); dash(d,342,296)
+    return finish(im,OUTDOOR/f"dial-{lang}.png",rgb=True)
+out_en=comp_background("en")
+out_ru=comp_background("ru")
+def comp_digit(s,w,h,sz,name):
+    im=Image.new("RGBA",(w*S,h*S),FIELD)
+    d=ImageDraw.Draw(im); text(d,w/2,h/2,s,sz,INK)
+    return finish(im,OUTDOOR/name)
+for n in range(10):
+    comp_digit(str(n),12,25,20,f"num{n}.png")
+    comp_digit(str(n),15,29,26,f"temp{n}.png")
+    comp_digit(str(n),11,21,18,f"small{n}.png")
+for key,w,h,sz in [("num",12,25,20),("temp",15,29,26),("small",11,21,18)]:
+    comp_digit("-",w,h,sz,f"{key}-minus.png")
+comp_digit("°",12,29,24,"degree.png")
+# Original 36×28 weather symbols, matched to documented Zepp forecast codes.
+def weather_icon(kind):
+    im=canvas(36,28); d=ImageDraw.Draw(im); col="#d0d4bf"; glow="#b4c18c"
+    def cloud(y=7):
+        d.ellipse(box(5,y+4,17,y+15),fill=FIELD,outline=col,width=2*S)
+        d.ellipse(box(11,y,24,y+15),fill=FIELD,outline=col,width=2*S)
+        d.ellipse(box(20,y+4,31,y+15),fill=FIELD,outline=col,width=2*S)
+        d.rectangle(box(10,y+8,26,y+13),fill=FIELD)
+        line(d,(10,y+15),(27,y+15),col,2)
+    if kind=="sun":
+        d.ellipse(box(12,8,24,20),outline=glow,width=2*S)
+        for a in range(0,360,45):
+            r=math.radians(a)
+            line(d,(18+8*math.cos(r),14+8*math.sin(r)),(18+12*math.cos(r),14+12*math.sin(r)),glow,1.5)
+    elif kind=="moon":
+        d.ellipse(box(9,3,27,23),fill=glow)
+        d.ellipse(box(16,0,31,17),fill=FIELD)
+    elif kind=="fog" or kind=="dust":
+        for y in (7,13,19): line(d,(5+(y%3),y),(31-(y%3),y),glow if kind=="dust" else col,2)
+    elif kind=="unknown":
+        line(d,(13,14),(23,14),"#989b88",2)
+    else:
+        cloud(2 if kind in ("rain","snow","storm","mixed") else 6)
+        if kind in ("rain","mixed"):
+            for x in (10,18,26): line(d,(x+1,20),(x-2,25),"#acc2d0",1.8)
+        if kind in ("snow","mixed"):
+            for x in ((10,26) if kind=="mixed" else (10,18,26)):
+                d.ellipse(box(x-1.9,21,x+1.9,25),fill=col)
+        if kind=="storm":
+            d.polygon([pt(19,17),pt(14,23),pt(19,23),pt(16,28),pt(25,20),pt(20,20)],fill="#e9bd6b")
+    return finish(im,OUTDOOR/f"weather-{kind}.png")
+weather_icons={k:weather_icon(k) for k in ("sun","moon","cloud","rain","snow","storm","fog","dust","mixed","unknown")}
+# Click overlays are empty; physical firmware decides whether it can open the app.
+Image.new("RGBA",(82,85),(0,0,0,0)).save(OUTDOOR/"click.png")
+Image.new("RGBA",(83,26),(0,0,0,0)).save(OUTDOOR/"click-small.png")
+# Illustrative preview only. Runtime background contains dashes and receives native data.
+p=out_ru.copy()
+def value_preview(s,center,y,kind):
+    w={"num":12,"temp":15,"small":11}[kind]
+    x=int(center-len(s)*w/2)
+    for c in s:
+        f=f"{kind}{c}.png" if c.isdigit() else f"{kind}-minus.png"
+        p.alpha_composite(Image.open(OUTDOOR/f).convert("RGBA"),(x,y));x+=w
+value_preview("1248",139,228,"num")
+value_preview("-12",335,226,"temp")
+p.alpha_composite(Image.open(OUTDOOR/"degree.png"),(357,226))
+value_preview("1018",131,286,"small")
+value_preview("87",342,286,"small")
+p.alpha_composite(weather_icons["snow"],(323,195))
+for path,xy in (("week_ru4.png",(172,314)),("digit0.png",(220,314)),("digit1.png",(234,314)),("month_ru0.png",(257,314))):
+    p.alpha_composite(Image.open(OUT/"date"/path).convert("RGBA"),xy)
+for im,pivot,angle in ((hour,132,304.5),(minute,172,54),(second,193,216)):
+    p.alpha_composite(rotated(im,pivot,angle))
+p.alpha_composite(hub480,(227,227))
+p.save(ROOT/"docs"/"preview-outdoor.png",optimize=True)
+p.resize((144,144),Image.Resampling.LANCZOS).save(OUT/"icon.png",optimize=True)
+print("Outdoor artwork created (preview values only in docs/icon).")
+
+
