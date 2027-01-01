@@ -27,4 +27,4 @@
 
 ### Revision 9
 - Revision 8 physically confirmed: all three live readings, weekday and date work.
-- Enlarged hour markers (12 x 30), minute ticks and compass lettering; wider compass ring. Three identical apertures inset by 16–18 px. Revision 9 awaits physical verification.
+- Enlarged hour markers (12 x 30), minute ticks and compass lettering; wider compass ring. Three identical apertures inset by 16–18 px. Revision 9 approved by the owner on the physical watch.
