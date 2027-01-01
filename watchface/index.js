@@ -44,20 +44,79 @@ function addJump(name,x,y,w,h) {
   const type = dataType(name);
   if (type !== null) normalWidget("IMG_CLICK",{x:x,y:y,w:w,h:h,src:name==="BATTERY"?"outdoor/click-battery.png":"outdoor/click-panel.png",type:type});
 }
-// Native pointer binding only. The watchface data-type documentation does not list
-// COMPASS; it is a capability probe, not a confirmed sensor or a fabricated bearing.
-function addCompass() {
-  const type=dataType("COMPASS");
-  if(type===null){log("Compass unavailable: no native COMPASS data type");return null;}
-  const pointer=normalWidget("IMG_POINTER",{
-    src:"outdoor/compass-pointer.png",x:12,y:240,center_x:240,center_y:240,
-    start_angle:0,end_angle:360,type:type,invalid_visible:0
-  });
-  log(pointer?"Native compass pointer created; device validation required":"Native compass pointer unavailable");
-  return pointer;
+// Experimental classic-watchface sensor capability probe. No numeric sensor IDs,
+ // no mini-app imports, and no bearing unless the sensor returns a calibrated angle.
+function compassOptions(angle) {
+  return {src:"outdoor/compass-pointer.png",x:12,y:240,center_x:240,center_y:240,angle:angle};
+}
+function compassAngle(sensor,legacy,event) {
+  try {
+    const reading=legacy?(event||sensor):null;
+    const status=legacy?reading.calibration_status:sensor.getStatus();
+    if(status!==true&&status!==1)return null;
+    let a=legacy?reading.direction_angle:sensor.getDirectionAngle();
+    // A strict numeric string is valid; placeholders and arbitrary text are not.
+    if(typeof a==="string"&&/^\d{1,3}(?:\.\d+)?$/.test(a))a=Number(a);
+    return typeof a==="number"&&Number.isFinite(a)&&a>=0&&a<=360?a%360:null;
+  }catch(_){return null;}
 }
 WatchFace({
-  onInit() {},
+  onInit() {this.compass=null;this.compassPointer=null;this.compassButton=null;this.compassListener=null;this.compassTimeout=null;this.compassDelegate=null;this.compassActive=false;this.compassLegacy=false;this.compassEvent=null;},
+  compassLabel(text) {
+    log(text);
+    try{if(this.compassButton)this.compassButton.setProperty(hmUI.prop.MORE,{x:157,y:372,w:166,h:32,text:text});}catch(_){}
+  },
+  clearCompassPointer() {
+    if(this.compassPointer){try{hmUI.deleteWidget(this.compassPointer);}catch(_){}this.compassPointer=null;}
+  },
+  updateCompass(event) {
+    if(!this.compassActive)return;
+    const a=compassAngle(this.compass,this.compassLegacy,event);
+    if(a===null){this.clearCompassPointer();this.compassLabel("CMP: CALIBRATE");return;}
+    const opts=compassOptions(a);
+    try{
+      if(this.compassPointer)this.compassPointer.setProperty(hmUI.prop.MORE,opts);
+      else this.compassPointer=normalWidget("IMG_POINTER",opts);
+      this.compassLabel(this.compassPointer?"CMP: "+Math.round(a)+"°":"CMP: NO POINTER");
+    }catch(_){this.clearCompassPointer();this.compassLabel("CMP: UI ERROR");}
+  },
+  stopCompass(label) {
+    this.compassActive=false;
+    if(this.compassTimeout!==null){try{timer.stopTimer(this.compassTimeout);}catch(_){}this.compassTimeout=null;}
+    if(this.compass){try{if(this.compassListener){if(this.compassLegacy)this.compass.removeEventListener(this.compassEvent,this.compassListener);else this.compass.offChange(this.compassListener);}}catch(_){}try{this.compass.stop();}catch(_){}}
+    this.compass=null;this.compassListener=null;this.compassLegacy=false;this.compassEvent=null;this.clearCompassPointer();
+    if(label)this.compassLabel(label);
+  },
+  testCompass() {
+    if(this.compassActive){this.stopCompass("CMP: TAP TEST");return;}
+    try{
+      if(typeof hmSensor==="undefined"||!hmSensor.id||typeof hmSensor.id.COMPASS!=="number"){
+        this.compassLabel("CMP: NO SENSOR");return;
+      }
+      if(!this.compassDelegate||typeof timer==="undefined"||typeof timer.createTimer!=="function"||typeof timer.stopTimer!=="function"||typeof hmUI.deleteWidget!=="function"||!hmUI.prop||typeof hmUI.prop.MORE==="undefined"){
+        this.compassLabel("CMP: NO LIFECYCLE");return;
+      }
+      // Both known object shapes are probed, without importing mini-app modules or
+      // guessing numeric sensor IDs. The legacy property/event shape is experimental.
+      const sensor=hmSensor.createSensor(hmSensor.id.COMPASS);
+      if(!sensor||typeof sensor.start!=="function"||typeof sensor.stop!=="function"){
+        this.compassLabel("CMP: NO API");return;
+      }
+      const methods=["getStatus","getDirectionAngle","onChange","offChange"].every(k=>typeof sensor[k]==="function");
+      const event=hmSensor.event&&hmSensor.event.CHANGE!==undefined?hmSensor.event.CHANGE:(sensor.event&&sensor.event.CHANGE);
+      const legacy=event!==undefined&&event!==null&&typeof sensor.addEventListener==="function"&&typeof sensor.removeEventListener==="function";
+      if(!legacy&&!methods){this.compassLabel("CMP: NO API");return;}
+      this.compass=sensor;this.compassActive=true;this.compassLegacy=legacy;this.compassEvent=event;
+      this.compassListener=(reading)=>this.updateCompass(reading);
+      // One bounded diagnostic session, not continuous polling. Stop on timeout, tap,
+      // navigation away, or onDestroy. Timer is installed before activating sensor.
+      this.compassTimeout=timer.createTimer(15000,15000,()=>this.stopCompass("CMP: TAP TEST"),{});
+      if(typeof this.compassTimeout!=="number"){this.stopCompass("CMP: NO TIMER");return;}
+      if(this.compassLegacy)sensor.addEventListener(this.compassEvent,this.compassListener);else sensor.onChange(this.compassListener);
+      sensor.start();
+      this.updateCompass();
+    }catch(_){this.stopCompass("CMP: ERROR");}
+  },
   build() {
     normalWidget("FILL_RECT",{x:0,y:0,w:480,h:480,color:0x20271c,radius:240});
     let language="en";
@@ -82,15 +141,16 @@ WatchFace({
     addJump("WEATHER_CURRENT",75,218,104,42);
     addJump("ALTITUDE",188,321,104,42);
     addJump("BATTERY",198,75,84,32);
-    addCompass();
     normalWidget("TIME_POINTER",{
       hour_centerX:240,hour_centerY:240,hour_posX:21,hour_posY:132,hour_path:"hour.png",
       minute_centerX:240,minute_centerY:240,minute_posX:19,minute_posY:172,minute_path:"minute.png",
       second_centerX:240,second_centerY:240,second_posX:10,second_posY:193,second_path:"second.png"
     });
     normalWidget("IMG",{x:227,y:227,w:26,h:26,src:"hub.png"});
+    this.compassDelegate=normalWidget("WIDGET_DELEGATE",{resume_call:()=>{},pause_call:()=>this.stopCompass("CMP: TAP TEST")});
+    this.compassButton=normalWidget("BUTTON",{x:157,y:372,w:166,h:32,text:"CMP: TAP TEST",normal_color:0x151912,press_color:0x30392c,color:0xff8d32,text_size:17,radius:4,click_func:()=>this.testCompass()});
   },
-  onDestroy() {}
+  onDestroy() {this.stopCompass();this.compassButton=null;this.compassDelegate=null;}
 });
 
 
