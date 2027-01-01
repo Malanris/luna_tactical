@@ -1,4 +1,4 @@
-# Luna Tactical 0.2.0 — Outdoor Sensors (test)
+# Luna Tactical 0.3.0 — Tactical Compass (capability test)
 Free Swiss-inspired original analog watchface for Amazfit T-Rex 3 Pro 48 mm (480 × 480). GPL-3.0-or-later.
 
 ![Illustrative outdoor preview, 10:09](docs/preview-outdoor.png)
@@ -53,3 +53,7 @@ Three identical 104 x 42 date-style windows for date, temperature and altitude; 
 
 ### Revision 9
 The compass artwork is wider and its letters/numbers larger, luminous markers enlarged and all three windows moved inward. Version code 9; physical confirmation pending.
+
+## 0.3.0 compass capability test
+![Illustrative compass position, not a sensor reading](docs/preview-compass.png)
+The original 0.2.0 revision 9 design was accepted on the physical watch. This branch tries only a named native COMPASS binding, through the official [IMG_POINTER](https://docs.zepp.com/docs/watchface/api/hmUI/widget/IMG_POINTER/) API. The [data_type list](https://docs.zepp.com/docs/watchface/api/hmUI/widget/data_type/) does not document compass, so this is NOT a confirmed live compass. Unsupported or invalid data means no triangle; no fixed or simulated bearing in the runtime. No active sensor polling, no mini-app imports. Rotate the calibrated watch horizontally through 90, 180 and 270 degrees and compare to its built-in compass. If absent or static, this method is unsupported.

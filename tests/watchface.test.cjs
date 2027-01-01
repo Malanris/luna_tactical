@@ -7,13 +7,13 @@ function render(lang=4,types={ALTITUDE:41,WEATHER_CURRENT:11,ALTIMETER:24,BATTER
   let face;const widgets=[],updates=[];let reads=0;
   const ctx={WatchFace:f=>face=f,hmSetting:{getLanguage:()=>lang},hmSensor:{id:{WEATHER:1},createSensor:()=>({getForecastWeather:()=>{reads++;if(options.noWeather)throw Error("offline");return {forecastData:{data:[{index:condition}]}};}})},
     hmUI:{show_level:{ONLY_NORMAL:1},prop:{MORE:99,TEXT:98,VISIBLE:97},deleteWidget:()=>{},align:{LEFT:0,CENTER_H:16},
-    data_type:types,checkDataType:id=>id!==options.unsupported,widget:Object.fromEntries(["IMG","IMG_WEEK","IMG_DATE","TIME_POINTER","TEXT_IMG","FILL_RECT","WIDGET_DELEGATE","IMG_CLICK"].map(k=>[k,k])),
+    data_type:types,checkDataType:id=>id!==options.unsupported,widget:Object.fromEntries(["IMG","IMG_WEEK","IMG_DATE","TIME_POINTER","TEXT_IMG","FILL_RECT","WIDGET_DELEGATE","IMG_CLICK","IMG_POINTER"].map(k=>[k,k])),
     createWidget:(type,opts)=>{if(type===options.fail)throw Error("unsupported");widgets.push({type,opts});return {getProperty:options.pressure!==undefined?((prop)=>opts.type===24?options.pressure:undefined):undefined,setProperty:(p,v)=>updates.push({type,p,v})};}}};
   vm.runInNewContext(source,ctx);face.onInit();face.build();
   return {widgets,updates,face,reads:()=>reads};
 }
 test("version, tested runtime and all Rocky target IDs",()=>{
-  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.2.0");assert.equal(manifest.app.version.code,9);
+  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.3.0");assert.equal(manifest.app.version.code,10);
   assert.equal(manifest.runtime.apiVersion.compatible,"1.0.0");
   assert.equal(manifest.targets[target].designWidth,480);assert.deepEqual(manifest.targets[target].platforms.map(p=>p.deviceSource),[10551552,10551553,10551555]);
 });
@@ -85,3 +85,20 @@ test("data and date fit the dial apertures",()=>{
 });
 
 test("date and week remain inside inset right aperture",()=>{const r=render().widgets;const d=r.find(x=>x.type==="IMG_DATE").opts,w=r.find(x=>x.type==="IMG_WEEK").opts;assert.ok(d.day_startX>=301+3);assert.ok(d.day_startX+30<=w.x);assert.ok(w.x+32<=405-3);assert.ok(w.y+29<=257);});
+
+test("compass optional: no fake direction when native type absent, disabled or widget fails",()=>{
+ const types={ALTITUDE:41,WEATHER_CURRENT:11,BATTERY:1,COMPASS:777};
+ for(const r of [render(),render(4,types,6,{unsupported:777}),render(4,types,6,{fail:"IMG_POINTER"})]){
+   assert.equal(r.widgets.filter(x=>x.type==="IMG_POINTER").length,0);
+   assert.ok(r.widgets.some(x=>x.type==="TIME_POINTER"));
+ }
+ const r=render(4,types);
+ const pointer=r.widgets.find(x=>x.type==="IMG_POINTER").opts;
+ assert.equal(pointer.type,777);assert.equal(pointer.invalid_visible,0);
+ assert.equal(pointer.start_angle,0);assert.equal(pointer.end_angle,360);
+ assert.ok(!("angle" in pointer)); // Never substitute a fixed direction.
+ assert.equal(pointer.center_x,240);assert.equal(pointer.center_y,240);
+ const b=fs.readFileSync(path.join(assets,pointer.src));
+ assert.equal(b.readUInt32BE(16),24);assert.equal(b.readUInt32BE(20),241);
+ assert.ok(pointer.x<24&&pointer.y<241);
+});

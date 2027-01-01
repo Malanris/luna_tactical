@@ -318,3 +318,14 @@ print("Outdoor artwork created (preview values only in docs/icon).")
 
 
 
+
+# Compass 0.3.0: tiny orange triangle only, with its rotation pivot at the dial center.
+# All transparent pixels between the tip and pivot keep the dial unobstructed.
+cp=canvas(24,241); cd=ImageDraw.Draw(cp)
+cd.polygon([pt(12,26),pt(3,37),pt(21,37)],fill="#ff8d32",outline="#ffe0a4",width=S)
+pointer=finish(cp,OUTDOOR/"compass-pointer.png")
+# Design preview only: sample position at 135 degrees; never a runtime reading.
+comp=Image.open(ROOT/"docs"/"preview-outdoor.png").convert("RGBA")
+layer=Image.new("RGBA",(480,480));layer.alpha_composite(pointer,(228,0))
+comp.alpha_composite(layer.rotate(-135,Image.Resampling.BICUBIC,center=(240,240)))
+comp.save(ROOT/"docs"/"preview-compass.png",optimize=True)

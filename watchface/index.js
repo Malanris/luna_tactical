@@ -1,4 +1,4 @@
-// Luna Tactical 0.2.0: native Zepp watchface widgets; no periodic timers.
+// Luna Tactical 0.3.0 (compass capability test): native Zepp watchface widgets; no periodic timers.
 // SPDX-License-Identifier: GPL-3.0-or-later
 function images(prefix, count) {
   const result = [];
@@ -44,6 +44,18 @@ function addJump(name,x,y,w,h) {
   const type = dataType(name);
   if (type !== null) normalWidget("IMG_CLICK",{x:x,y:y,w:w,h:h,src:name==="BATTERY"?"outdoor/click-battery.png":"outdoor/click-panel.png",type:type});
 }
+// Native pointer binding only. The watchface data-type documentation does not list
+// COMPASS; it is a capability probe, not a confirmed sensor or a fabricated bearing.
+function addCompass() {
+  const type=dataType("COMPASS");
+  if(type===null){log("Compass unavailable: no native COMPASS data type");return null;}
+  const pointer=normalWidget("IMG_POINTER",{
+    src:"outdoor/compass-pointer.png",x:12,y:240,center_x:240,center_y:240,
+    start_angle:0,end_angle:360,type:type,invalid_visible:0
+  });
+  log(pointer?"Native compass pointer created; device validation required":"Native compass pointer unavailable");
+  return pointer;
+}
 WatchFace({
   onInit() {},
   build() {
@@ -70,6 +82,7 @@ WatchFace({
     addJump("WEATHER_CURRENT",75,218,104,42);
     addJump("ALTITUDE",188,321,104,42);
     addJump("BATTERY",198,75,84,32);
+    addCompass();
     normalWidget("TIME_POINTER",{
       hour_centerX:240,hour_centerY:240,hour_posX:21,hour_posY:132,hour_path:"hour.png",
       minute_centerX:240,minute_centerY:240,minute_posX:19,minute_posY:172,minute_path:"minute.png",

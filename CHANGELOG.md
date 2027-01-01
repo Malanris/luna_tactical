@@ -1,4 +1,8 @@
 # Changelog
+## 0.3.0 - Tactical Compass (capability test)
+- Optional native compass-bound orange triangle on the rim. No fake bearings. Watch firmware support unverified.
+- Preserve physically accepted 0.2.0 revision 9.
+
 ## 0.2.0 — Outdoor Sensors (test)
 - Два минициферблата высоты и погоды, компактные давление и заряд.
 - Нативные TEXT_IMG: ALTITUDE, WEATHER_CURRENT, ALTIMETER, BATTERY. Прочерк при неподдерживаемом типе; индикатор погоды по прогнозу на текущий день, обновление только при возврате на циферблат.
