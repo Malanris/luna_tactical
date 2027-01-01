@@ -61,7 +61,7 @@ function compassAngle(sensor,legacy,event) {
   }catch(_){return null;}
 }
 WatchFace({
-  onInit() {this.compass=null;this.compassPointer=null;this.compassButton=null;this.compassListener=null;this.compassTimeout=null;this.compassDelegate=null;this.compassActive=false;this.compassLegacy=false;this.compassEvent=null;},
+  onInit() {this.compass=null;this.compassPointer=null;this.compassButton=null;this.compassListener=null;this.compassClock=null;this.compassClockEvent=null;this.compassClockListener=null;this.compassDeadline=null;this.compassDelegate=null;this.compassActive=false;this.compassLegacy=false;this.compassEvent=null;},
   compassLabel(text) {
     log(text);
     try{if(this.compassButton)this.compassButton.setProperty(hmUI.prop.MORE,{x:157,y:372,w:166,h:32,text:text});}catch(_){}
@@ -71,6 +71,10 @@ WatchFace({
   },
   updateCompass(event) {
     if(!this.compassActive)return;
+    // The clock's MINUTEEND event is the independent cutoff, including if the
+    // compass does not send readings. Moving the watch also checks a 15s deadline.
+    const now=this.compassClock&&this.compassClock.utc;
+    if(typeof now==="number"&&this.compassDeadline!==null&&now>=this.compassDeadline){this.stopCompass("CMP: TAP TEST");return;}
     const a=compassAngle(this.compass,this.compassLegacy,event);
     if(a===null){this.clearCompassPointer();this.compassLabel("CMP: CALIBRATE");return;}
     const opts=compassOptions(a);
@@ -82,7 +86,9 @@ WatchFace({
   },
   stopCompass(label) {
     this.compassActive=false;
-    if(this.compassTimeout!==null){try{timer.stopTimer(this.compassTimeout);}catch(_){}this.compassTimeout=null;}
+    const clock=this.compassClock, minute=this.compassClockEvent, stop=this.compassClockListener;
+    this.compassClock=null;this.compassClockListener=null;this.compassClockEvent=null;this.compassDeadline=null;
+    if(clock&&stop){try{clock.removeEventListener(minute,stop);}catch(_){}}
     if(this.compass){try{if(this.compassListener){if(this.compassLegacy)this.compass.removeEventListener(this.compassEvent,this.compassListener);else this.compass.offChange(this.compassListener);}}catch(_){}try{this.compass.stop();}catch(_){}}
     this.compass=null;this.compassListener=null;this.compassLegacy=false;this.compassEvent=null;this.clearCompassPointer();
     if(label)this.compassLabel(label);
@@ -93,7 +99,7 @@ WatchFace({
       if(typeof hmSensor==="undefined"||!hmSensor.id||typeof hmSensor.id.COMPASS!=="number"){
         this.compassLabel("CMP: NO SENSOR");return;
       }
-      if(!this.compassDelegate||typeof timer==="undefined"||typeof timer.createTimer!=="function"||typeof timer.stopTimer!=="function"||typeof hmUI.deleteWidget!=="function"||!hmUI.prop||typeof hmUI.prop.MORE==="undefined"){
+      if(!this.compassDelegate||typeof hmUI.deleteWidget!=="function"||!hmUI.prop||typeof hmUI.prop.MORE==="undefined"){
         this.compassLabel("CMP: NO LIFECYCLE");return;
       }
       // Both known object shapes are probed, without importing mini-app modules or
@@ -106,13 +112,25 @@ WatchFace({
       const event=hmSensor.event&&hmSensor.event.CHANGE!==undefined?hmSensor.event.CHANGE:(sensor.event&&sensor.event.CHANGE);
       const legacy=event!==undefined&&event!==null&&typeof sensor.addEventListener==="function"&&typeof sensor.removeEventListener==="function";
       if(!legacy&&!methods){this.compassLabel("CMP: NO API");return;}
+      // Revision 11 returned NO TIMER despite the documented fourth argument.
+      // Use the native TIME event instead, and never start without a cleanup path.
+      if(typeof hmSensor.id.TIME!=="number"){this.compassLabel("CMP: NO CLOCK");return;}
+      const clock=hmSensor.createSensor(hmSensor.id.TIME);
+      const minute=clock&&clock.event&&clock.event.MINUTEEND!==undefined?clock.event.MINUTEEND:(hmSensor.event&&hmSensor.event.MINUTEEND);
+      if(!clock||minute===undefined||minute===null||typeof clock.addEventListener!=="function"||typeof clock.removeEventListener!=="function"){
+        this.compassLabel("CMP: NO CLOCK");return;
+      }
       this.compass=sensor;this.compassActive=true;this.compassLegacy=legacy;this.compassEvent=event;
-      this.compassListener=(reading)=>this.updateCompass(reading);
-      // One bounded diagnostic session, not continuous polling. Stop on timeout, tap,
-      // navigation away, or onDestroy. Timer is installed before activating sensor.
-      this.compassTimeout=timer.createTimer(15000,15000,()=>this.stopCompass("CMP: TAP TEST"),{});
-      if(typeof this.compassTimeout!=="number"){this.stopCompass("CMP: NO TIMER");return;}
-      if(this.compassLegacy)sensor.addEventListener(this.compassEvent,this.compassListener);else sensor.onChange(this.compassListener);
+      this.compassClock=clock;this.compassClockEvent=minute;
+      const now=clock.utc;this.compassDeadline=typeof now==="number"&&Number.isFinite(now)?now+15000:null;
+      const stop=()=>{if(this.compassClockListener===stop)this.stopCompass("CMP: TAP TEST");};
+      this.compassClockListener=stop;
+      clock.addEventListener(minute,stop);
+      if(!this.compassActive)return;
+      const listener=(reading)=>{if(this.compassListener===listener)this.updateCompass(reading);};
+      this.compassListener=listener;
+      if(this.compassLegacy)sensor.addEventListener(this.compassEvent,listener);else sensor.onChange(listener);
+      if(!this.compassActive)return;
       sensor.start();
       this.updateCompass();
     }catch(_){this.stopCompass("CMP: ERROR");}

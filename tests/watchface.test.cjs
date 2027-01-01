@@ -5,7 +5,10 @@ const manifest=JSON.parse(fs.readFileSync(path.join(root,"app.json"),"utf8"));
 const source=fs.readFileSync(path.join(root,"watchface","index.js"),"utf8");
 function render(lang=4,types={ALTITUDE:41,WEATHER_CURRENT:11,ALTIMETER:24,BATTERY:1},condition=6,options={}){
   let face;const widgets=[],updates=[];let reads=0;
-  const ctx={timer:options.timer,WatchFace:f=>face=f,hmSetting:{getLanguage:()=>lang},hmSensor:options.sensorApi||{id:{WEATHER:1},createSensor:()=>({getForecastWeather:()=>{reads++;if(options.noWeather)throw Error("offline");return {forecastData:{data:[{index:condition}]}};}})},
+  const clock=options.clock||{event:{MINUTEEND:3},utc:100000,addEventListener(){},removeEventListener(){}};
+  const api=options.sensorApi||{id:{WEATHER:1},createSensor:()=>({getForecastWeather:()=>{reads++;if(options.noWeather)throw Error("offline");return {forecastData:{data:[{index:condition}]}};}})};
+  const sensorApi=options.noClock?api:{...api,id:{...api.id,TIME:1000},createSensor:id=>id===1000?clock:api.createSensor(id)};
+  const ctx={timer:options.timer,WatchFace:f=>face=f,hmSetting:{getLanguage:()=>lang},hmSensor:sensorApi,
     hmUI:{show_level:{ONLY_NORMAL:1},prop:{MORE:99,TEXT:98,VISIBLE:97},deleteWidget:w=>updates.push({deleted:w}),align:{LEFT:0,CENTER_H:16},
     data_type:types,checkDataType:id=>id!==options.unsupported,widget:Object.fromEntries(["IMG","IMG_WEEK","IMG_DATE","TIME_POINTER","TEXT_IMG","FILL_RECT","WIDGET_DELEGATE","IMG_CLICK","IMG_POINTER","BUTTON"].map(k=>[k,k])),
     createWidget:(type,opts)=>{if(type===options.fail)throw Error("unsupported");widgets.push({type,opts});return {getProperty:options.pressure!==undefined?((prop)=>opts.type===24?options.pressure:undefined):undefined,setProperty:(p,v)=>updates.push({type,p,v})};}}};
@@ -13,7 +16,7 @@ function render(lang=4,types={ALTITUDE:41,WEATHER_CURRENT:11,ALTIMETER:24,BATTER
   return {widgets,updates,face,reads:()=>reads};
 }
 test("version, tested runtime and all Rocky target IDs",()=>{
-  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.3.0");assert.equal(manifest.app.version.code,11);
+  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.3.0");assert.equal(manifest.app.version.code,12);
   assert.equal(manifest.runtime.apiVersion.compatible,"1.0.0");
   assert.equal(manifest.targets[target].designWidth,480);assert.deepEqual(manifest.targets[target].platforms.map(p=>p.deviceSource),[10551552,10551553,10551555]);
 });
@@ -94,15 +97,15 @@ test("compass probe unavailable does not fabricate a pointer",()=>{
  assert.ok(r.widgets.some(x=>x.type==="TIME_POINTER"));
 });
 test("bounded compass session uses calibrated angle and stops on timeout",()=>{
- let angle=137,calibrated=true,change,timeout,starts=0,stops=0,unsubscribes=0,timerStops=0;
+ let angle=137,calibrated=true,change,timeout,starts=0,stops=0,unsubscribes=0,clockStops=0;
  const sensor={getStatus:()=>calibrated,getDirectionAngle:()=>angle,onChange:f=>{change=f;},offChange:()=>{unsubscribes++;},start:()=>{starts++;},stop:()=>{stops++;}};
- const r=render(4,undefined,6,{sensorApi:{id:{COMPASS:7},createSensor:()=>sensor},timer:{createTimer:(d,p,f)=>{assert.equal(d,15000);timeout=f;return 5;},stopTimer:()=>{timerStops++;}}});
+ const r=render(4,undefined,6,{sensorApi:{id:{COMPASS:7},createSensor:()=>sensor},clock:{event:{MINUTEEND:3},utc:100000,addEventListener:(e,f)=>{assert.equal(e,3);timeout=f;},removeEventListener:(e,f)=>{assert.equal(e,3);assert.equal(f,timeout);clockStops++;}}});
  assert.equal(starts,0);r.face.testCompass();assert.equal(starts,1);
  const pointer=r.widgets.find(x=>x.type==="IMG_POINTER").opts;
  assert.equal(pointer.angle,137);assert.equal(pointer.center_x,240);assert.equal(pointer.center_y,240);
  angle=260;change();assert.ok(r.updates.some(u=>u.v&&u.v.angle===260));
  calibrated=false;change();assert.ok(r.updates.some(u=>u.deleted));
- timeout();assert.equal(stops,1);assert.equal(unsubscribes,1);assert.equal(timerStops,1);
+ timeout();assert.equal(stops,1);assert.equal(unsubscribes,1);assert.equal(clockStops,1);
  assert.ok(!r.face.compassActive);assert.equal(r.face.compassPointer,null);
 });
 test("invalid or uncalibrated sensor never renders an azimuth",()=>{
@@ -120,4 +123,24 @@ test("legacy classic sensor accepts calibrated event angle, rejects invalid, cle
  assert.equal(r.widgets.find(x=>x.type==="IMG_POINTER").opts.angle,135);
  listener({direction_angle:"INVALID",calibration_status:1});assert.equal(r.face.compassPointer,null);
  r.face.onDestroy();assert.equal(stopped,1);assert.equal(removed,1);
+});
+
+test("NO CLOCK refuses to start; no timer is called",()=>{
+ let starts=0;const sensor={start(){starts++;},stop(){},addEventListener(){},removeEventListener(){}};
+ const r=render(4,undefined,6,{sensorApi:{id:{COMPASS:13},event:{CHANGE:4},createSensor:()=>sensor},noClock:true,timer:{createTimer(){throw Error("not supported");}}});
+ r.face.testCompass();assert.equal(starts,0);assert.ok(r.updates.some(u=>u.v&&u.v.text==="CMP: NO CLOCK"));
+});
+test("clock deadline, repeat tap, pause and stale callbacks stop or ignore safely",()=>{
+ let change,minute,starts=0,stops=0,removed=0;
+ const clock={event:{MINUTEEND:3},utc:100000,addEventListener(e,f){minute=f;},removeEventListener(){removed++;}};
+ const sensor={start(){starts++;},stop(){stops++;},getStatus:()=>true,getDirectionAngle:()=>90,onChange(f){change=f;},offChange(){}};
+ const r=render(4,undefined,6,{clock,sensorApi:{id:{COMPASS:13},createSensor:()=>sensor}});
+ r.face.testCompass();assert.equal(starts,1);
+ const stale=change, staleMinute=minute;
+ clock.utc=115000;change();assert.equal(stops,1);assert.equal(removed,1);
+ r.face.testCompass();assert.equal(starts,2);
+ stale();staleMinute();assert.equal(stops,1);
+ r.face.testCompass();assert.equal(stops,2);
+ r.face.testCompass();r.widgets.find(w=>w.type==="WIDGET_DELEGATE").opts.pause_call();assert.equal(stops,3);
+ assert.equal(removed,3);assert.equal(r.face.compassActive,false);
 });
