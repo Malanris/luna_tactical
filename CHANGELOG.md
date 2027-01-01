@@ -20,3 +20,7 @@
 
 ### Ревизия 7
 - Все часовые цифры убраны, капсулы и минутные риски сохранены; рамки даты и температуры одинакового стиля, высота только с единицей м. Условное преобразование hPa в мм рт. ст. при доступном чтении нативного значения; иначе нативный hPa. 7 тестов, физическая проверка ожидается.
+
+### Revision 8
+- Removed pressure after physical revision 7 confirmed native hPa only.
+- Battery above logo, unframed; equal weather, date and altitude apertures. Date DD plus two-letter weekday, RU/EN. Physical revision 8 test pending.

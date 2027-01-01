@@ -13,13 +13,13 @@ function render(lang=4,types={ALTITUDE:41,WEATHER_CURRENT:11,ALTIMETER:24,BATTER
   return {widgets,updates,face,reads:()=>reads};
 }
 test("version, tested runtime and all Rocky target IDs",()=>{
-  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.2.0");assert.equal(manifest.app.version.code,7);
+  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.2.0");assert.equal(manifest.app.version.code,8);
   assert.equal(manifest.runtime.apiVersion.compatible,"1.0.0");
   assert.equal(manifest.targets[target].designWidth,480);assert.deepEqual(manifest.targets[target].platforms.map(p=>p.deviceSource),[10551552,10551553,10551555]);
 });
-test("four firmware-bound values, no text overrides, no timers or network",()=>{
+test("three firmware-bound values, no text overrides, no timers or network",()=>{
   const r=render(), n=r.widgets.filter(x=>x.type==="TEXT_IMG");
-  assert.equal(n.length,4);assert.deepEqual(n.map(x=>x.opts.type),[41,11,24,1]);
+  assert.equal(n.length,3);assert.deepEqual(n.map(x=>x.opts.type),[41,11,1]);
   assert.ok(n.every(x=>!("text" in x.opts)));
   assert.equal(r.widgets.filter(x=>x.type==="TIME_POINTER").length,1);
   assert.equal(r.widgets.filter(x=>x.type==="IMG_DATE").length,1);
@@ -56,23 +56,30 @@ test("all runtime image paths and pivots exist",()=>{
 });
 
 
-test("day-only date at three o'clock and enlarged sensor boxes",()=>{
+test("equal apertures, date then weekday, top battery, no pressure",()=>{
   const widgets=render().widgets;
-  assert.equal(widgets.filter(x=>x.type==="IMG_WEEK").length,0);
   const d=widgets.find(x=>x.type==="IMG_DATE").opts;
-  assert.equal(d.day_startX,387);assert.equal(d.day_startY,225);
+  const w=widgets.find(x=>x.type==="IMG_WEEK").opts;
+  assert.equal(d.day_startX,339);assert.equal(d.day_startY,225);
+  assert.equal(w.x,373);assert.equal(w.y,225);
+  assert.equal(w.week_en.length,7);assert.equal(w.week_en[4],"outdoor/week-ru4.png");
+  assert.equal(render(2).widgets.find(x=>x.type==="IMG_WEEK").opts.week_en[4],"outdoor/week-en4.png");
   assert.ok(!Object.keys(d).some(k=>k.startsWith("month_")));
   const boxes=widgets.filter(x=>x.type==="TEXT_IMG").map(x=>x.opts);
-  assert.deepEqual(boxes.map(o=>[o.x,o.y,o.w,o.h]),[[188,342,104,32],[63,222,74,34],[108,297,64,27],[301,297,56,27]]);
-  for(const o of boxes) assert.ok(o.x+o.w<=381 || o.y>=260,"data must not overlap date window");
+  assert.deepEqual(boxes.map(o=>[o.x,o.y,o.w,o.h]),[[191,342,98,32],[62,222,94,34],[198,76,84,29]]);
+  assert.equal(boxes[2].unit_en,"outdoor/percent.png");
+  assert.ok(!widgets.some(x=>x.opts.type===24));
+  assert.doesNotMatch(source,/ALTIMETER|pressureMmHg|createSensor/);
 });
-
-test("pressure conversion is conditional and uses real hPa data",()=>{
-  const ok=render(4,undefined,6,{pressure:"1022"});
-  assert.ok(ok.widgets.some(x=>x.opts.src==="outdoor/pressure-mm-ru.png"));
-  assert.ok(ok.updates.some(u=>u.p===98&&u.v==="767"));
-  const bad=render(4,undefined,6,{pressure:"unavailable"});
-  assert.ok(!bad.updates.some(u=>u.p===98&&u.v==="767"));
-  assert.ok(bad.widgets.some(x=>x.opts.type===24));
-  const no=render();assert.ok(!no.widgets.some(x=>String(x.opts.src).includes("pressure-mm")));
+test("data and date fit the dial apertures",()=>{
+  const widgets=render().widgets;
+  const rects=[[188,337,292,379],[57,218,161,260]];
+  for(const [i,o] of widgets.filter(x=>x.type==="TEXT_IMG").slice(0,2).map(x=>x.opts).entries()){
+    const [l,t,r,b]=rects[i];
+    assert.ok(o.x>=l && o.y>=t && o.x+o.w<=r && o.y+o.h<=b);
+  }
+  for(const lang of ["ru","en"])for(let i=0;i<7;i++){
+    const b=fs.readFileSync(path.join(assets,"outdoor","week-"+lang+i+".png"));
+    assert.equal(b.readUInt32BE(16),32);assert.equal(b.readUInt32BE(20),29);
+  }
 });

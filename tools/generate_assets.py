@@ -174,7 +174,7 @@ print("Created",len(list(OUT.rglob("*.png"))),"original PNG assets.")
 
 
 
-# Outdoor Sensors 0.2.0. Keep the 0.1.0 dial and place four compact complications.
+# Outdoor Sensors 0.2.0. Three equal date-style apertures and unframed battery.
 OUTDOOR=OUT/"outdoor"
 OUTDOOR.mkdir(exist_ok=True)
 FIELD="#111510"
@@ -194,26 +194,13 @@ def comp_background(lang):
     d.ellipse(box(236,114,253,132),fill="#101310")
     text(d,240,151,"LUNA TACTICAL",18,"#d4d6bd",True)
     text(d,240,169,"F I E L D   S E R I E S",9,"#929b82",False)
-    # Date-style temperature aperture at nine. The day aperture at three mirrors it.
-    rr(d,(58,218,142,260),3,"#070908","#9c9e8a",1)
-    rr(d,(61,221,139,257),2,FIELD,"#333a2e",.6)
-    dash(d,100,239)
-    # Altitude only as number + metre unit, without label or frame.
-    d.rectangle(box(188,342,292,374),fill=FIELD)
+    # Three identical 104x42 apertures: weather left, date right, altitude below.
+    for x,y in ((57,218),(319,218),(188,337)):
+        rr(d,(x,y,x+104,y+42),3,"#070908","#9c9e8a",1)
+        rr(d,(x+3,y+3,x+101,y+39),2,FIELD,"#333a2e",.6)
+    dash(d,109,239)
     dash(d,240,358)
-    # Lower registers: same width, no intersections with surviving numerals.
-    for a in [(101,294,209,326),(271,294,379,326)]:
-        rr(d,a,5,"#0a0d09","#7d856c",1)
-        rr(d,(a[0]+2,a[1]+2,a[2]-2,a[3]-2),3,FIELD)
-    text(d,191,310,"hPa",12,"#c4cbb3")
-    text(d,365,310,"%",16,"#c4cbb3")
-    rr(d,(281,303,294,316),1,None,"#c4cbb3",1)
-    d.rectangle(box(294,307,297,312),fill="#c4cbb3")
-    line(d,(284,310),(290,310),"#c4cbb3",1.3)
-    dash(d,140,310); dash(d,329,310)
-    # Real-watch date window at three o'clock: only DD, not weekday/month.
-    rr(d,(381,218,422,260),3,"#070908","#9c9e8a",1)
-    rr(d,(384,221,419,257),2,"#151912","#333a2e",.6)
+    # Battery is an unframed number above the lunar emblem.
     im.alpha_composite(marks)
     return finish(im,OUTDOOR/f"dial-{lang}.png",rgb=True)
 out_en=comp_background("en")
@@ -227,16 +214,20 @@ for n in range(10):
     comp_digit(str(n),15,34,26,f"temp{n}.png")
     comp_digit(str(n),14,27,23,f"small{n}.png")
     glyph(str(n),15,29,24,OUTDOOR/f"date{n}.png")
+    glyph(str(n),14,29,23,OUTDOOR/f"battery{n}.png")
 for key,w,h,sz in [("num",15,32,26),("temp",15,34,26),("small",14,27,23)]:
     comp_digit("-",w,h,sz,f"{key}-minus.png")
 comp_digit("°",12,34,25,"degree.png")
 comp_digit("м",19,32,21,"meter-ru.png")
 comp_digit("m",19,32,21,"meter-en.png")
-# mmHg overlay covers the original hPa register only when the firmware value is readable.
-for lng,label in (("ru","мм рт. ст."),("en","mmHg")):
-    im=Image.new("RGBA",(102*S,26*S),FIELD); dd=ImageDraw.Draw(im)
-    text(dd,77,13,label,10,"#c4cbb3")
-    finish(im,OUTDOOR/f"pressure-mm-{lng}.png",rgb=True)
+glyph("-",14,29,23,OUTDOOR/"battery-minus.png")
+glyph("%",19,29,21,OUTDOOR/"percent.png")
+for lang,labels in (("ru",weeklabels["ru"]),("en",["MO","TU","WE","TH","FR","SA","SU"])):
+    for i,label in enumerate(labels):
+        glyph(label,32,29,20,OUTDOOR/f"week-{lang}{i}.png")
+# Remove obsolete pressure-specific generated art, nothing else.
+for lang in ("ru","en"):
+    (OUTDOOR/f"pressure-mm-{lang}.png").unlink(missing_ok=True)
 # Original 36×28 weather symbols, matched to documented Zepp forecast codes.
 def weather_icon(kind):
     im=canvas(36,28); d=ImageDraw.Draw(im); col="#d0d4bf"; glow="#b4c18c"
@@ -274,23 +265,24 @@ Image.new("RGBA",(104,104),(0,0,0,0)).save(OUTDOOR/"click.png")
 Image.new("RGBA",(108,32),(0,0,0,0)).save(OUTDOOR/"click-small.png")
 Image.new("RGBA",(84,42),(0,0,0,0)).save(OUTDOOR/"click-weather.png")
 Image.new("RGBA",(104,42),(0,0,0,0)).save(OUTDOOR/"click-altitude.png")
-# Illustrative preview only. Runtime background contains dashes and receives native data.
+Image.new("RGBA",(104,42),(0,0,0,0)).save(OUTDOOR/"click-panel.png")
+Image.new("RGBA",(84,32),(0,0,0,0)).save(OUTDOOR/"click-battery.png")
+# Illustrative preview only. Runtime native data is never replaced by sample readings.
 p=out_ru.copy()
-def value_preview(s,center,y,kind):
-    w={"num":15,"temp":15,"small":14}[kind]
-    x=int(center-len(s)*w/2)
+def value_preview(s,center,y,kind,unit=None):
+    w={"num":15,"temp":15,"battery":14}[kind]
+    unit_im=Image.open(OUTDOOR/unit).convert("RGBA") if unit else None
+    x=int(center-(len(s)*w+(unit_im.width if unit_im else 0))/2)
     for c in s:
         f=f"{kind}{c}.png" if c.isdigit() else f"{kind}-minus.png"
         p.alpha_composite(Image.open(OUTDOOR/f).convert("RGBA"),(x,y));x+=w
-value_preview("1248",230,342,"num")
-p.alpha_composite(Image.open(OUTDOOR/"meter-ru.png"),(260,342))
-value_preview("-12",94,222,"temp")
-p.alpha_composite(Image.open(OUTDOOR/"degree.png"),(117,222))
-p.alpha_composite(Image.open(OUTDOOR/"pressure-mm-ru.png").convert("RGBA"),(104,297))
-value_preview("764",132,297,"small")
-value_preview("87",329,297,"small")
-p.alpha_composite(Image.open(OUTDOOR/"date0.png"),(387,225))
-p.alpha_composite(Image.open(OUTDOOR/"date1.png"),(402,225))
+    if unit_im: p.alpha_composite(unit_im,(x,y))
+value_preview("1248",240,342,"num","meter-ru.png")
+value_preview("-12",109,222,"temp","degree.png")
+value_preview("87",240,76,"battery","percent.png")
+p.alpha_composite(Image.open(OUTDOOR/"date0.png"),(339,225))
+p.alpha_composite(Image.open(OUTDOOR/"date1.png"),(354,225))
+p.alpha_composite(Image.open(OUTDOOR/"week-ru4.png"),(373,225))
 for im,pivot,angle in ((hour,132,304.5),(minute,172,54),(second,193,216)):
     p.alpha_composite(rotated(im,pivot,angle))
 p.alpha_composite(hub480,(227,227))
