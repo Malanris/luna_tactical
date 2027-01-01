@@ -16,7 +16,7 @@ function render(lang=4,types={ALTITUDE:41,WEATHER_CURRENT:11,ALTIMETER:24,BATTER
   return {widgets,updates,face,reads:()=>reads};
 }
 test("version, tested runtime and all Rocky target IDs",()=>{
-  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.3.0");assert.equal(manifest.app.version.code,13);
+  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.3.0");assert.equal(manifest.app.version.code,14);
   assert.equal(manifest.runtime.apiVersion.compatible,"1.0.0");
   assert.equal(manifest.targets[target].designWidth,480);assert.deepEqual(manifest.targets[target].platforms.map(p=>p.deviceSource),[10551552,10551553,10551555]);
 });
@@ -102,8 +102,8 @@ test("bounded compass session uses calibrated angle and stops on timeout",()=>{
  const r=render(4,undefined,6,{sensorApi:{id:{COMPASS:7},createSensor:()=>sensor},clock:{event:{MINUTEEND:3},utc:100000,addEventListener:(e,f)=>{assert.equal(e,3);timeout=f;},removeEventListener:(e,f)=>{assert.equal(e,3);assert.equal(f,timeout);clockStops++;}}});
  assert.equal(starts,0);r.face.testCompass();assert.equal(starts,1);
  const pointer=r.widgets.find(x=>x.type==="IMG"&&String(x.opts.src).startsWith("outdoor/compass/tri")).opts;
- assert.equal(pointer.src,"outdoor/compass/tri27.png");assert.equal(pointer.x,366);assert.equal(pointer.y,376);assert.equal(pointer.w,32);assert.equal(pointer.h,32);
- angle=260;change();assert.ok(r.updates.some(u=>u.v&&u.v.src==="outdoor/compass/tri52.png"&&u.v.x===19&&u.v.y===260));
+ assert.equal(pointer.src,"outdoor/compass/tri45.png");assert.equal(pointer.x,82);assert.equal(pointer.y,376);assert.equal(pointer.w,32);assert.equal(pointer.h,32);
+ angle=260;change();assert.ok(r.updates.some(u=>u.v&&u.v.src==="outdoor/compass/tri20.png"&&u.v.x===429&&u.v.y===260));
  calibrated=false;change();assert.ok(r.updates.some(u=>u.deleted));
  timeout();assert.equal(stops,1);assert.equal(unsubscribes,1);assert.equal(clockStops,1);
  assert.ok(!r.face.compassActive);assert.equal(r.face.compassPointer,null);
@@ -120,7 +120,7 @@ test("legacy classic sensor accepts calibrated event angle, rejects invalid, cle
  const r=render(4,undefined,6,{sensorApi:{id:{COMPASS:13},event:{CHANGE:4},createSensor:()=>sensor},timer:{createTimer:()=>9,stopTimer:()=>{}}});
  r.face.testCompass();assert.ok(!r.widgets.some(x=>x.type==="IMG"&&String(x.opts.src).startsWith("outdoor/compass/tri")));
  listener({direction_angle:"135",calibration_status:1});
- assert.equal(r.widgets.find(x=>x.type==="IMG"&&String(x.opts.src).startsWith("outdoor/compass/tri")).opts.src,"outdoor/compass/tri27.png");
+ assert.equal(r.widgets.find(x=>x.type==="IMG"&&String(x.opts.src).startsWith("outdoor/compass/tri")).opts.src,"outdoor/compass/tri45.png");
  listener({direction_angle:"INVALID",calibration_status:1});assert.equal(r.face.compassPointer,null);
  r.face.onDestroy();assert.equal(stopped,1);assert.equal(removed,1);
 });
@@ -145,7 +145,7 @@ test("clock deadline, repeat tap, pause and stale callbacks stop or ignore safel
  assert.equal(removed,3);assert.equal(r.face.compassActive,false);
 });
 
-test("compass sprite assets and cardinal positions",()=>{
+test("compass sprite assets and world-north cardinal positions",()=>{
  for(let i=0;i<72;i++){
    const b=fs.readFileSync(path.join(assets,"outdoor","compass","tri"+i+".png"));
    assert.equal(b.readUInt32BE(16),32);assert.equal(b.readUInt32BE(20),32);assert.equal(b[25],6);
@@ -155,7 +155,7 @@ test("compass sprite assets and cardinal positions",()=>{
  r.face.testCompass();
  const n=r.widgets.find(x=>x.type==="IMG"&&String(x.opts.src).startsWith("outdoor/compass/tri"));
  assert.deepEqual([n.opts.x,n.opts.y,n.opts.src],[224,16,"outdoor/compass/tri0.png"]);
- for(const [ang,x,y,index] of [[90,432,224,18],[180,224,432,36],[270,16,224,54],[359,220,16,0]]){
+ for(const [ang,x,y,index] of [[90,16,224,54],[180,224,432,36],[270,432,224,18],[359,228,16,0]]){
   a=ang;change();const u=r.updates.filter(u=>u.type==="IMG"&&u.v&&u.v.src).at(-1).v;
   assert.deepEqual([u.x,u.y,u.src],[x,y,"outdoor/compass/tri"+index+".png"]);
  }

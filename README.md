@@ -68,3 +68,6 @@ The physical watch reported NO TIMER in revision 11. Replaced the timer with the
 
 ### Revision 13
 Revision 12 physically confirmed changing compass degrees on T-Rex 3 Pro 48 mm, but no visible triangle. Revision 13 uses ordinary IMG with a small pre-rotated triangle and explicit position around the bezel, avoiding IMG_POINTER. Angle is real; sprite orientation is rounded to 5 degrees. The on-demand diagnostic and cutoff are unchanged. Physical marker motion still awaits verification. Generate sprites with python tools/generate_compass_sprites.py.
+
+### Revision 14
+The owner confirmed that r13 drew and moved the triangle. The triangle now indicates north relative to the watch, using (360 - heading) % 360, while the diagnostic degrees retain the unmodified heading. Hardware comparison against the native compass is still pending.

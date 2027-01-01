@@ -83,7 +83,9 @@ WatchFace({
     if(typeof now==="number"&&this.compassDeadline!==null&&now>=this.compassDeadline){this.stopCompass("CMP: TAP TEST");return;}
     const a=compassAngle(this.compass,this.compassLegacy,event);
     if(a===null){this.clearCompassPointer();this.compassLabel("CMP: CALIBRATE");return;}
-    const opts=compassOptions(a);
+    // The sensor heading is clockwise from north. North in the watch's
+    // coordinate system is the inverse rotation, not the heading itself.
+    const opts=compassOptions((360-a)%360);
     try{
       if(this.compassPointer)this.compassPointer.setProperty(hmUI.prop.MORE,opts);
       else this.compassPointer=normalWidget("IMG",opts);
