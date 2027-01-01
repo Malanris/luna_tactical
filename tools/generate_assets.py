@@ -188,22 +188,19 @@ def comp_background(lang):
     # Rebuild from the undecorated ring instead of painting over hour numerals.
     im=outdoor_seed.copy()
     d=ImageDraw.Draw(im)
-    # Complications occupy 3, 4 and 8. Hour capsules remain at all twelve marks.
-    for h in (1,2,5,6,7,10,11,12):
-        x,y=polar(158,h*30)
-        text(d,x,y,str(h),35 if h in (12,6,9) else 30,PALE,True)
+    # All twelve hour numerals are omitted, but all tritium hour markers remain.
     # Branding unchanged, more breathing room in lower half.
     d.ellipse(box(230,118,250,138),fill="#b8c19d")
     d.ellipse(box(236,114,253,132),fill="#101310")
     text(d,240,151,"LUNA TACTICAL",18,"#d4d6bd",True)
     text(d,240,169,"F I E L D   S E R I E S",9,"#929b82",False)
-    # Simple information at 9 and 6; no outer circles, no weather/mountain icons.
-    text(d,117,214,"ПОГОДА" if lang=="ru" else "WEATHER",14,"#c4cbb3")
-    d.rectangle(box(73,226,161,260),fill=FIELD)
-    dash(d,117,243)
-    text(d,240,337,"ВЫСОТА, м" if lang=="ru" else "ALTITUDE, m",14,"#c4cbb3")
-    d.rectangle(box(196,346,284,378),fill=FIELD)
-    dash(d,240,362)
+    # Date-style temperature aperture at nine. The day aperture at three mirrors it.
+    rr(d,(58,218,142,260),3,"#070908","#9c9e8a",1)
+    rr(d,(61,221,139,257),2,FIELD,"#333a2e",.6)
+    dash(d,100,239)
+    # Altitude only as number + metre unit, without label or frame.
+    d.rectangle(box(188,342,292,374),fill=FIELD)
+    dash(d,240,358)
     # Lower registers: same width, no intersections with surviving numerals.
     for a in [(101,294,209,326),(271,294,379,326)]:
         rr(d,a,5,"#0a0d09","#7d856c",1)
@@ -227,12 +224,19 @@ def comp_digit(s,w,h,sz,name):
     return finish(im,OUTDOOR/name)
 for n in range(10):
     comp_digit(str(n),15,32,26,f"num{n}.png")
-    comp_digit(str(n),17,34,29,f"temp{n}.png")
+    comp_digit(str(n),15,34,26,f"temp{n}.png")
     comp_digit(str(n),14,27,23,f"small{n}.png")
     glyph(str(n),15,29,24,OUTDOOR/f"date{n}.png")
-for key,w,h,sz in [("num",15,32,26),("temp",17,34,29),("small",14,27,23)]:
+for key,w,h,sz in [("num",15,32,26),("temp",15,34,26),("small",14,27,23)]:
     comp_digit("-",w,h,sz,f"{key}-minus.png")
-comp_digit("°",12,34,27,"degree.png")
+comp_digit("°",12,34,25,"degree.png")
+comp_digit("м",19,32,21,"meter-ru.png")
+comp_digit("m",19,32,21,"meter-en.png")
+# mmHg overlay covers the original hPa register only when the firmware value is readable.
+for lng,label in (("ru","мм рт. ст."),("en","mmHg")):
+    im=Image.new("RGBA",(102*S,26*S),FIELD); dd=ImageDraw.Draw(im)
+    text(dd,77,13,label,10,"#c4cbb3")
+    finish(im,OUTDOOR/f"pressure-mm-{lng}.png",rgb=True)
 # Original 36×28 weather symbols, matched to documented Zepp forecast codes.
 def weather_icon(kind):
     im=canvas(36,28); d=ImageDraw.Draw(im); col="#d0d4bf"; glow="#b4c18c"
@@ -268,20 +272,22 @@ weather_icons={k:weather_icon(k) for k in ("sun","moon","cloud","rain","snow","s
 # Click overlays are empty; physical firmware decides whether it can open the app.
 Image.new("RGBA",(104,104),(0,0,0,0)).save(OUTDOOR/"click.png")
 Image.new("RGBA",(108,32),(0,0,0,0)).save(OUTDOOR/"click-small.png")
-Image.new("RGBA",(88,56),(0,0,0,0)).save(OUTDOOR/"click-weather.png")
-Image.new("RGBA",(88,48),(0,0,0,0)).save(OUTDOOR/"click-altitude.png")
+Image.new("RGBA",(84,42),(0,0,0,0)).save(OUTDOOR/"click-weather.png")
+Image.new("RGBA",(104,42),(0,0,0,0)).save(OUTDOOR/"click-altitude.png")
 # Illustrative preview only. Runtime background contains dashes and receives native data.
 p=out_ru.copy()
 def value_preview(s,center,y,kind):
-    w={"num":15,"temp":17,"small":14}[kind]
+    w={"num":15,"temp":15,"small":14}[kind]
     x=int(center-len(s)*w/2)
     for c in s:
         f=f"{kind}{c}.png" if c.isdigit() else f"{kind}-minus.png"
         p.alpha_composite(Image.open(OUTDOOR/f).convert("RGBA"),(x,y));x+=w
-value_preview("1248",240,346,"num")
-value_preview("-12",111,226,"temp")
-p.alpha_composite(Image.open(OUTDOOR/"degree.png"),(137,226))
-value_preview("1018",140,297,"small")
+value_preview("1248",230,342,"num")
+p.alpha_composite(Image.open(OUTDOOR/"meter-ru.png"),(260,342))
+value_preview("-12",94,222,"temp")
+p.alpha_composite(Image.open(OUTDOOR/"degree.png"),(117,222))
+p.alpha_composite(Image.open(OUTDOOR/"pressure-mm-ru.png").convert("RGBA"),(104,297))
+value_preview("764",132,297,"small")
 value_preview("87",329,297,"small")
 p.alpha_composite(Image.open(OUTDOOR/"date0.png"),(387,225))
 p.alpha_composite(Image.open(OUTDOOR/"date1.png"),(402,225))
@@ -291,5 +297,6 @@ p.alpha_composite(hub480,(227,227))
 p.save(ROOT/"docs"/"preview-outdoor.png",optimize=True)
 p.resize((144,144),Image.Resampling.LANCZOS).save(OUT/"icon.png",optimize=True)
 print("Outdoor artwork created (preview values only in docs/icon).")
+
 
 
