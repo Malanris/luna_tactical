@@ -13,7 +13,7 @@ function render(lang=4,types={ALTITUDE:41,WEATHER_CURRENT:11,ALTIMETER:24,BATTER
   return {widgets,updates,face,reads:()=>reads};
 }
 test("version, tested runtime and all Rocky target IDs",()=>{
-  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.2.0");assert.equal(manifest.app.version.code,4);
+  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.2.0");assert.equal(manifest.app.version.code,6);
   assert.equal(manifest.runtime.apiVersion.compatible,"1.0.0");
   assert.equal(manifest.targets[target].designWidth,480);assert.deepEqual(manifest.targets[target].platforms.map(p=>p.deviceSource),[10551552,10551553,10551555]);
 });
@@ -24,22 +24,24 @@ test("four firmware-bound values, no text overrides, no timers or network",()=>{
   assert.equal(r.widgets.filter(x=>x.type==="TIME_POINTER").length,1);
   assert.equal(r.widgets.filter(x=>x.type==="IMG_DATE").length,1);
   assert.doesNotMatch(source,/setInterval|setTimeout|createTimer|fetch\(|request\(/);
-  assert.equal(r.reads(),1);r.widgets.find(x=>x.type==="WIDGET_DELEGATE").opts.resume_call();assert.equal(r.reads(),2);
+  assert.equal(r.reads(),0); assert.ok(!r.widgets.some(x=>x.type==="WIDGET_DELEGATE"));
   assert.equal(r.updates.length,0);r.face.onDestroy();
 });
 test("missing/unsupported data does not create fake numbers or break time",()=>{
   let r=render(4,{BATTERY:1,ALTIMETER:24},6,{unsupported:24,noWeather:true});
   assert.deepEqual(r.widgets.filter(x=>x.type==="TEXT_IMG").map(x=>x.opts.type),[1]);
-  assert.ok(r.widgets.some(x=>x.opts.src==="outdoor/weather-unknown.png"));
+  assert.ok(!r.widgets.some(x=>String(x.opts.src).includes("outdoor/weather-")));
   assert.ok(r.widgets.some(x=>x.type==="TIME_POINTER"));
   r=render(4,{BATTERY:1},6,{fail:"TEXT_IMG"});
   assert.ok(r.widgets.some(x=>x.type==="TIME_POINTER"));
 });
-test("RU/EN and weather icon mapping",()=>{
-  assert.ok(render(4).widgets.some(x=>x.opts.src==="outdoor/dial-ru.png"));
-  assert.ok(render(2).widgets.some(x=>x.opts.src==="outdoor/dial-en.png"));
-  for (const [i,k] of [[3,"sun"],[28,"moon"],[0,"cloud"],[10,"rain"],[6,"snow"],[20,"storm"],[13,"fog"],[22,"dust"],[12,"mixed"],[25,"unknown"],[999,"unknown"]])
-    assert.ok(render(4,undefined,i).widgets.some(x=>x.opts.src==="outdoor/weather-"+k+".png"));
+test("RU/EN dial layouts, no weather icon or forecast reads",()=>{
+  for (const [lang,code] of [[4,"ru"],[2,"en"]]){
+    const r=render(lang);
+    assert.ok(r.widgets.some(x=>x.opts.src==="outdoor/dial-"+code+".png"));
+    assert.ok(!r.widgets.some(x=>String(x.opts.src).includes("outdoor/weather-")));
+    assert.equal(r.reads(),0);
+  }
 });
 test("all runtime image paths and pivots exist",()=>{
   const all=[...render(4).widgets,...render(2).widgets];
@@ -53,3 +55,14 @@ test("all runtime image paths and pivots exist",()=>{
   }
 });
 
+
+test("day-only date at three o'clock and enlarged sensor boxes",()=>{
+  const widgets=render().widgets;
+  assert.equal(widgets.filter(x=>x.type==="IMG_WEEK").length,0);
+  const d=widgets.find(x=>x.type==="IMG_DATE").opts;
+  assert.equal(d.day_startX,387);assert.equal(d.day_startY,225);
+  assert.ok(!Object.keys(d).some(k=>k.startsWith("month_")));
+  const boxes=widgets.filter(x=>x.type==="TEXT_IMG").map(x=>x.opts);
+  assert.deepEqual(boxes.map(o=>[o.x,o.y,o.w,o.h]),[[196,346,88,32],[73,226,88,34],[108,297,64,27],[301,297,56,27]]);
+  for(const o of boxes) assert.ok(o.x+o.w<=381 || o.y>=260,"data must not overlap date window");
+});

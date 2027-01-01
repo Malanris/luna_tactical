@@ -75,6 +75,7 @@ for i in range(60):
     a=i*6
     if i%5==0: continue
     line(d,polar(196 if i%5 else 190,a),polar(205,a),"#888977",1.7)
+outdoor_seed=bg.copy()
 # Traditional large indices, all twelve retained. Date/brand fit the inner field.
 for h in range(1,13):
     x,y=polar(158,h*30)
@@ -184,28 +185,39 @@ def panel_circle(d,x,y,r):
     d.ellipse(box(x-r,y-r,x+r,y+r),fill="#101410",outline="#8b907c",width=round(1.2*S))
     d.ellipse(box(x-r+2.2,y-r+2.2,x+r-2.2,y+r-2.2),outline="#30392c",width=S)
 def comp_background(lang):
-    im=runtime.resize((480*S,480*S),Image.Resampling.BICUBIC).convert("RGBA")
+    # Rebuild from the undecorated ring instead of painting over hour numerals.
+    im=outdoor_seed.copy()
     d=ImageDraw.Draw(im)
-    for x in (139,341): panel_circle(d,x,235,46)
-    # Mountain motif, line-art engravings: no placeholder data built into art.
-    d.line([pt(122,207),pt(135,193),pt(141,200),pt(146,196),pt(157,207)],fill="#8f9a80",width=2*S)
-    text(d,139,216,"ВЫСОТА" if lang=="ru" else "ALTITUDE",11,"#aab39b")
-    text(d,139,265,"м" if lang=="ru" else "m",13,"#b8c3a4")
-    text(d,341,265,"ПОГОДА" if lang=="ru" else "WEATHER",11,"#aab39b")
-    # Value apertures use an opaque uniform matching surface under digit images.
-    d.rectangle(box(102,225,176,254),fill=FIELD)
-    d.rectangle(box(304,225,378,255),fill=FIELD)
-    dash(d,139,240); dash(d,341,240)
-    # Pressure and power, compact lower sub-registers with explicit units.
-    for a in [(100,283,183,309),(297,283,380,309)]:
-        rr(d,a,4,"#0a0d09","#626b54",1)
+    # Complications occupy 3, 4 and 8. Hour capsules remain at all twelve marks.
+    for h in (1,2,5,6,7,10,11,12):
+        x,y=polar(158,h*30)
+        text(d,x,y,str(h),35 if h in (12,6,9) else 30,PALE,True)
+    # Branding unchanged, more breathing room in lower half.
+    d.ellipse(box(230,118,250,138),fill="#b8c19d")
+    d.ellipse(box(236,114,253,132),fill="#101310")
+    text(d,240,151,"LUNA TACTICAL",18,"#d4d6bd",True)
+    text(d,240,169,"F I E L D   S E R I E S",9,"#929b82",False)
+    # Simple information at 9 and 6; no outer circles, no weather/mountain icons.
+    text(d,117,214,"ПОГОДА" if lang=="ru" else "WEATHER",14,"#c4cbb3")
+    d.rectangle(box(73,226,161,260),fill=FIELD)
+    dash(d,117,243)
+    text(d,240,337,"ВЫСОТА, м" if lang=="ru" else "ALTITUDE, m",14,"#c4cbb3")
+    d.rectangle(box(196,346,284,378),fill=FIELD)
+    dash(d,240,362)
+    # Lower registers: same width, no intersections with surviving numerals.
+    for a in [(101,294,209,326),(271,294,379,326)]:
+        rr(d,a,5,"#0a0d09","#7d856c",1)
         rr(d,(a[0]+2,a[1]+2,a[2]-2,a[3]-2),3,FIELD)
-    text(d,171,297,"hPa",10,"#aab39b")
-    text(d,369,297,"%",13,"#aab39b")
-    # Battery pictogram beside its reading on the bottom right.
-    rr(d,(305,290,316,302),1,None,"#aab39b",.8); d.rectangle(box(316,294,318,298),fill="#aab39b")
-    line(d,(307,296),(312,296),"#aab39b",1)
-    dash(d,131,296); dash(d,342,296)
+    text(d,191,310,"hPa",12,"#c4cbb3")
+    text(d,365,310,"%",16,"#c4cbb3")
+    rr(d,(281,303,294,316),1,None,"#c4cbb3",1)
+    d.rectangle(box(294,307,297,312),fill="#c4cbb3")
+    line(d,(284,310),(290,310),"#c4cbb3",1.3)
+    dash(d,140,310); dash(d,329,310)
+    # Real-watch date window at three o'clock: only DD, not weekday/month.
+    rr(d,(381,218,422,260),3,"#070908","#9c9e8a",1)
+    rr(d,(384,221,419,257),2,"#151912","#333a2e",.6)
+    im.alpha_composite(marks)
     return finish(im,OUTDOOR/f"dial-{lang}.png",rgb=True)
 out_en=comp_background("en")
 out_ru=comp_background("ru")
@@ -214,12 +226,13 @@ def comp_digit(s,w,h,sz,name):
     d=ImageDraw.Draw(im); text(d,w/2,h/2,s,sz,INK)
     return finish(im,OUTDOOR/name)
 for n in range(10):
-    comp_digit(str(n),12,25,20,f"num{n}.png")
-    comp_digit(str(n),15,29,26,f"temp{n}.png")
-    comp_digit(str(n),11,21,18,f"small{n}.png")
-for key,w,h,sz in [("num",12,25,20),("temp",15,29,26),("small",11,21,18)]:
+    comp_digit(str(n),15,32,26,f"num{n}.png")
+    comp_digit(str(n),17,34,29,f"temp{n}.png")
+    comp_digit(str(n),14,27,23,f"small{n}.png")
+    glyph(str(n),15,29,24,OUTDOOR/f"date{n}.png")
+for key,w,h,sz in [("num",15,32,26),("temp",17,34,29),("small",14,27,23)]:
     comp_digit("-",w,h,sz,f"{key}-minus.png")
-comp_digit("°",12,29,24,"degree.png")
+comp_digit("°",12,34,27,"degree.png")
 # Original 36×28 weather symbols, matched to documented Zepp forecast codes.
 def weather_icon(kind):
     im=canvas(36,28); d=ImageDraw.Draw(im); col="#d0d4bf"; glow="#b4c18c"
@@ -253,24 +266,25 @@ def weather_icon(kind):
     return finish(im,OUTDOOR/f"weather-{kind}.png")
 weather_icons={k:weather_icon(k) for k in ("sun","moon","cloud","rain","snow","storm","fog","dust","mixed","unknown")}
 # Click overlays are empty; physical firmware decides whether it can open the app.
-Image.new("RGBA",(82,85),(0,0,0,0)).save(OUTDOOR/"click.png")
-Image.new("RGBA",(83,26),(0,0,0,0)).save(OUTDOOR/"click-small.png")
+Image.new("RGBA",(104,104),(0,0,0,0)).save(OUTDOOR/"click.png")
+Image.new("RGBA",(108,32),(0,0,0,0)).save(OUTDOOR/"click-small.png")
+Image.new("RGBA",(88,56),(0,0,0,0)).save(OUTDOOR/"click-weather.png")
+Image.new("RGBA",(88,48),(0,0,0,0)).save(OUTDOOR/"click-altitude.png")
 # Illustrative preview only. Runtime background contains dashes and receives native data.
 p=out_ru.copy()
 def value_preview(s,center,y,kind):
-    w={"num":12,"temp":15,"small":11}[kind]
+    w={"num":15,"temp":17,"small":14}[kind]
     x=int(center-len(s)*w/2)
     for c in s:
         f=f"{kind}{c}.png" if c.isdigit() else f"{kind}-minus.png"
         p.alpha_composite(Image.open(OUTDOOR/f).convert("RGBA"),(x,y));x+=w
-value_preview("1248",139,228,"num")
-value_preview("-12",335,226,"temp")
-p.alpha_composite(Image.open(OUTDOOR/"degree.png"),(357,226))
-value_preview("1018",131,286,"small")
-value_preview("87",342,286,"small")
-p.alpha_composite(weather_icons["snow"],(323,195))
-for path,xy in (("week_ru4.png",(172,314)),("digit0.png",(220,314)),("digit1.png",(234,314)),("month_ru0.png",(257,314))):
-    p.alpha_composite(Image.open(OUT/"date"/path).convert("RGBA"),xy)
+value_preview("1248",240,346,"num")
+value_preview("-12",111,226,"temp")
+p.alpha_composite(Image.open(OUTDOOR/"degree.png"),(137,226))
+value_preview("1018",140,297,"small")
+value_preview("87",329,297,"small")
+p.alpha_composite(Image.open(OUTDOOR/"date0.png"),(387,225))
+p.alpha_composite(Image.open(OUTDOOR/"date1.png"),(402,225))
 for im,pivot,angle in ((hour,132,304.5),(minute,172,54),(second,193,216)):
     p.alpha_composite(rotated(im,pivot,angle))
 p.alpha_composite(hub480,(227,227))
