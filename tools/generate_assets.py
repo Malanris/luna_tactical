@@ -184,6 +184,32 @@ def dash(d,x,y):
 def panel_circle(d,x,y,r):
     d.ellipse(box(x-r,y-r,x+r,y+r),fill="#101410",outline="#8b907c",width=round(1.2*S))
     d.ellipse(box(x-r+2.2,y-r+2.2,x+r-2.2,y+r-2.2),outline="#30392c",width=S)
+# Revision 9 outdoor-only ring and indices. The 0.1.0 artwork above is unchanged.
+outdoor_seed=base.resize((480*S,480*S),Image.Resampling.BICUBIC).convert("RGBA")
+od=ImageDraw.Draw(outdoor_seed)
+for r,col,w in ((237,"#42483d",.75),(235,"#10120f",1),(206,"#4b5040",.9),(204,"#080a07",1.2),(174,"#34392f",.7),(172,"#080907",.9)):
+    disc(od,r,None,col,w)
+for a in range(0,360,15):
+    if a%30==0:
+        val={0:"N",90:"E",180:"S",270:"W"}.get(a,str(a))
+        x,y=polar(222,a)
+        text(od,x,y,val,20 if a%90==0 else 15,"#ca7041" if a%90==0 else "#a3a596",True)
+    else:
+        line(od,polar(217,a),polar(228,a),"#76796c",1.7)
+for i in range(60):
+    if i%5:
+        line(od,polar(188,i*6),polar(201,i*6),"#888977",2)
+outdoor_marks=canvas(480,480)
+for h in range(12):
+    a=h*30
+    if h==0:
+        for dx in (-7.5,7.5):
+            cap=capsule(10,30,ORANGE); x,y=polar(189,a)
+            outdoor_marks.alpha_composite(cap,(round((x+dx)*S-cap.width/2),round(y*S-cap.height/2)))
+    else:
+        cap=capsule(12,30,GREEN).rotate(-a,Image.Resampling.BICUBIC,expand=True)
+        x,y=polar(189,a)
+        outdoor_marks.alpha_composite(cap,(round(x*S-cap.width/2),round(y*S-cap.height/2)))
 def comp_background(lang):
     # Rebuild from the undecorated ring instead of painting over hour numerals.
     im=outdoor_seed.copy()
@@ -195,13 +221,13 @@ def comp_background(lang):
     text(d,240,151,"LUNA TACTICAL",18,"#d4d6bd",True)
     text(d,240,169,"F I E L D   S E R I E S",9,"#929b82",False)
     # Three identical 104x42 apertures: weather left, date right, altitude below.
-    for x,y in ((57,218),(319,218),(188,337)):
+    for x,y in ((75,218),(301,218),(188,321)):
         rr(d,(x,y,x+104,y+42),3,"#070908","#9c9e8a",1)
         rr(d,(x+3,y+3,x+101,y+39),2,FIELD,"#333a2e",.6)
-    dash(d,109,239)
-    dash(d,240,358)
+    dash(d,127,239)
+    dash(d,240,342)
     # Battery is an unframed number above the lunar emblem.
-    im.alpha_composite(marks)
+    im.alpha_composite(outdoor_marks)
     return finish(im,OUTDOOR/f"dial-{lang}.png",rgb=True)
 out_en=comp_background("en")
 out_ru=comp_background("ru")
@@ -277,12 +303,12 @@ def value_preview(s,center,y,kind,unit=None):
         f=f"{kind}{c}.png" if c.isdigit() else f"{kind}-minus.png"
         p.alpha_composite(Image.open(OUTDOOR/f).convert("RGBA"),(x,y));x+=w
     if unit_im: p.alpha_composite(unit_im,(x,y))
-value_preview("1248",240,342,"num","meter-ru.png")
-value_preview("-12",109,222,"temp","degree.png")
+value_preview("1248",240,326,"num","meter-ru.png")
+value_preview("-12",127,222,"temp","degree.png")
 value_preview("87",240,76,"battery","percent.png")
-p.alpha_composite(Image.open(OUTDOOR/"date0.png"),(339,225))
-p.alpha_composite(Image.open(OUTDOOR/"date1.png"),(354,225))
-p.alpha_composite(Image.open(OUTDOOR/"week-ru4.png"),(373,225))
+p.alpha_composite(Image.open(OUTDOOR/"date0.png"),(321,225))
+p.alpha_composite(Image.open(OUTDOOR/"date1.png"),(336,225))
+p.alpha_composite(Image.open(OUTDOOR/"week-ru4.png"),(355,225))
 for im,pivot,angle in ((hour,132,304.5),(minute,172,54),(second,193,216)):
     p.alpha_composite(rotated(im,pivot,angle))
 p.alpha_composite(hub480,(227,227))

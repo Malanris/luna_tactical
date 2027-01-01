@@ -24,3 +24,7 @@
 ### Revision 8
 - Removed pressure after physical revision 7 confirmed native hPa only.
 - Battery above logo, unframed; equal weather, date and altitude apertures. Date DD plus two-letter weekday, RU/EN. Physical revision 8 test pending.
+
+### Revision 9
+- Revision 8 physically confirmed: all three live readings, weekday and date work.
+- Enlarged hour markers (12 x 30), minute ticks and compass lettering; wider compass ring. Three identical apertures inset by 16–18 px. Revision 9 awaits physical verification.

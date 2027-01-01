@@ -55,20 +55,20 @@ WatchFace({
     for (let n=0;n<10;n++) dateDigits.push("outdoor/date"+n+".png");
     try {
       normalWidget("IMG_DATE",{
-        day_startX:339,day_startY:225,day_align:hmUI.align.LEFT,day_space:0,day_zero:1,day_follow:0,
+        day_startX:321,day_startY:225,day_align:hmUI.align.LEFT,day_space:0,day_zero:1,day_follow:0,
         day_en_array:dateDigits,day_sc_array:dateDigits,day_tc_array:dateDigits,day_is_character:false
       });
     } catch(e) {log("date: "+String(e));}
     const week=[];
     for(let n=0;n<7;n++) week.push("outdoor/week-"+language+n+".png");
-    normalWidget("IMG_WEEK",{x:373,y:225,week_en:week,week_sc:week,week_tc:week});
+    normalWidget("IMG_WEEK",{x:355,y:225,week_en:week,week_sc:week,week_tc:week});
     // The names below are official firmware types, not estimates. No active GPS/barometer polling.
-    try { nativeNumber("ALTITUDE","num",191,342,98,32,"outdoor/meter-"+language+".png"); } catch(e){log(String(e));}
-    try { nativeNumber("WEATHER_CURRENT","temp",62,222,94,34,"outdoor/degree.png"); } catch(e){log(String(e));}
+    try { nativeNumber("ALTITUDE","num",191,326,98,32,"outdoor/meter-"+language+".png"); } catch(e){log(String(e));}
+    try { nativeNumber("WEATHER_CURRENT","temp",80,222,94,34,"outdoor/degree.png"); } catch(e){log(String(e));}
     try { nativeNumber("BATTERY","battery",198,76,84,29,"outdoor/percent.png"); } catch(e){log(String(e));}
     // Firmware-native shortcuts; all three native readings are independent.
-    addJump("WEATHER_CURRENT",57,218,104,42);
-    addJump("ALTITUDE",188,337,104,42);
+    addJump("WEATHER_CURRENT",75,218,104,42);
+    addJump("ALTITUDE",188,321,104,42);
     addJump("BATTERY",198,75,84,32);
     normalWidget("TIME_POINTER",{
       hour_centerX:240,hour_centerY:240,hour_posX:21,hour_posY:132,hour_path:"hour.png",

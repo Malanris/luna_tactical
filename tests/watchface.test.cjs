@@ -13,7 +13,7 @@ function render(lang=4,types={ALTITUDE:41,WEATHER_CURRENT:11,ALTIMETER:24,BATTER
   return {widgets,updates,face,reads:()=>reads};
 }
 test("version, tested runtime and all Rocky target IDs",()=>{
-  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.2.0");assert.equal(manifest.app.version.code,8);
+  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.2.0");assert.equal(manifest.app.version.code,9);
   assert.equal(manifest.runtime.apiVersion.compatible,"1.0.0");
   assert.equal(manifest.targets[target].designWidth,480);assert.deepEqual(manifest.targets[target].platforms.map(p=>p.deviceSource),[10551552,10551553,10551555]);
 });
@@ -60,20 +60,20 @@ test("equal apertures, date then weekday, top battery, no pressure",()=>{
   const widgets=render().widgets;
   const d=widgets.find(x=>x.type==="IMG_DATE").opts;
   const w=widgets.find(x=>x.type==="IMG_WEEK").opts;
-  assert.equal(d.day_startX,339);assert.equal(d.day_startY,225);
-  assert.equal(w.x,373);assert.equal(w.y,225);
+  assert.equal(d.day_startX,321);assert.equal(d.day_startY,225);
+  assert.equal(w.x,355);assert.equal(w.y,225);
   assert.equal(w.week_en.length,7);assert.equal(w.week_en[4],"outdoor/week-ru4.png");
   assert.equal(render(2).widgets.find(x=>x.type==="IMG_WEEK").opts.week_en[4],"outdoor/week-en4.png");
   assert.ok(!Object.keys(d).some(k=>k.startsWith("month_")));
   const boxes=widgets.filter(x=>x.type==="TEXT_IMG").map(x=>x.opts);
-  assert.deepEqual(boxes.map(o=>[o.x,o.y,o.w,o.h]),[[191,342,98,32],[62,222,94,34],[198,76,84,29]]);
+  assert.deepEqual(boxes.map(o=>[o.x,o.y,o.w,o.h]),[[191,326,98,32],[80,222,94,34],[198,76,84,29]]);
   assert.equal(boxes[2].unit_en,"outdoor/percent.png");
   assert.ok(!widgets.some(x=>x.opts.type===24));
   assert.doesNotMatch(source,/ALTIMETER|pressureMmHg|createSensor/);
 });
 test("data and date fit the dial apertures",()=>{
   const widgets=render().widgets;
-  const rects=[[188,337,292,379],[57,218,161,260]];
+  const rects=[[188,321,292,363],[75,218,179,260]];
   for(const [i,o] of widgets.filter(x=>x.type==="TEXT_IMG").slice(0,2).map(x=>x.opts).entries()){
     const [l,t,r,b]=rects[i];
     assert.ok(o.x>=l && o.y>=t && o.x+o.w<=r && o.y+o.h<=b);
@@ -83,3 +83,5 @@ test("data and date fit the dial apertures",()=>{
     assert.equal(b.readUInt32BE(16),32);assert.equal(b.readUInt32BE(20),29);
   }
 });
+
+test("date and week remain inside inset right aperture",()=>{const r=render().widgets;const d=r.find(x=>x.type==="IMG_DATE").opts,w=r.find(x=>x.type==="IMG_WEEK").opts;assert.ok(d.day_startX>=301+3);assert.ok(d.day_startX+30<=w.x);assert.ok(w.x+32<=405-3);assert.ok(w.y+29<=257);});
