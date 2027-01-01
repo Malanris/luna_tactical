@@ -65,3 +65,6 @@ The classic property/event shape (direction_angle and calibration_status from CH
 
 ### Revision 12
 The physical watch reported NO TIMER in revision 11. Replaced the timer with the documented TIME.MINUTEEND event; compass events also check a 15-second UTC deadline. The diagnostic stops at the next minute boundary even without compass events, on a repeat tap, pause or destruction. If the clock event cannot be registered, the experiment refuses to start. Physical compass reception and rendering are still unverified.
+
+### Revision 13
+Revision 12 physically confirmed changing compass degrees on T-Rex 3 Pro 48 mm, but no visible triangle. Revision 13 uses ordinary IMG with a small pre-rotated triangle and explicit position around the bezel, avoiding IMG_POINTER. Angle is real; sprite orientation is rounded to 5 degrees. The on-demand diagnostic and cutoff are unchanged. Physical marker motion still awaits verification. Generate sprites with python tools/generate_compass_sprites.py.

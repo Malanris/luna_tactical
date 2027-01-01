@@ -47,7 +47,13 @@ function addJump(name,x,y,w,h) {
 // Experimental classic-watchface sensor capability probe. No numeric sensor IDs,
  // no mini-app imports, and no bearing unless the sensor returns a calibrated angle.
 function compassOptions(angle) {
-  return {src:"outdoor/compass-pointer.png",x:12,y:240,center_x:240,center_y:240,angle:angle};
+  // The IMG widget can move via MORE; no undocumented native pointer type or
+  // rotation pivot outside a sprite. Each small PNG is pre-rotated by 5 degrees.
+  const index=Math.round(angle/5)%72;
+  const rad=angle*Math.PI/180;
+  return {src:"outdoor/compass/tri"+index+".png",
+    x:Math.round(240+208*Math.sin(rad)-16),
+    y:Math.round(240-208*Math.cos(rad)-16),w:32,h:32};
 }
 function compassAngle(sensor,legacy,event) {
   try {
@@ -80,7 +86,7 @@ WatchFace({
     const opts=compassOptions(a);
     try{
       if(this.compassPointer)this.compassPointer.setProperty(hmUI.prop.MORE,opts);
-      else this.compassPointer=normalWidget("IMG_POINTER",opts);
+      else this.compassPointer=normalWidget("IMG",opts);
       this.compassLabel(this.compassPointer?"CMP: "+Math.round(a)+"°":"CMP: NO POINTER");
     }catch(_){this.clearCompassPointer();this.compassLabel("CMP: UI ERROR");}
   },

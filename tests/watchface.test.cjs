@@ -16,7 +16,7 @@ function render(lang=4,types={ALTITUDE:41,WEATHER_CURRENT:11,ALTIMETER:24,BATTER
   return {widgets,updates,face,reads:()=>reads};
 }
 test("version, tested runtime and all Rocky target IDs",()=>{
-  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.3.0");assert.equal(manifest.app.version.code,12);
+  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.3.0");assert.equal(manifest.app.version.code,13);
   assert.equal(manifest.runtime.apiVersion.compatible,"1.0.0");
   assert.equal(manifest.targets[target].designWidth,480);assert.deepEqual(manifest.targets[target].platforms.map(p=>p.deviceSource),[10551552,10551553,10551555]);
 });
@@ -91,7 +91,7 @@ test("date and week remain inside inset right aperture",()=>{const r=render().wi
 
 test("compass probe unavailable does not fabricate a pointer",()=>{
  const r=render();
- assert.equal(r.widgets.filter(x=>x.type==="IMG_POINTER").length,0);
+ assert.equal(r.widgets.filter(x=>x.type==="IMG"&&String(x.opts.src).startsWith("outdoor/compass/tri")).length,0);
  r.face.testCompass();
  assert.ok(r.updates.some(u=>u.v&&u.v.text==="CMP: NO SENSOR"));
  assert.ok(r.widgets.some(x=>x.type==="TIME_POINTER"));
@@ -101,9 +101,9 @@ test("bounded compass session uses calibrated angle and stops on timeout",()=>{
  const sensor={getStatus:()=>calibrated,getDirectionAngle:()=>angle,onChange:f=>{change=f;},offChange:()=>{unsubscribes++;},start:()=>{starts++;},stop:()=>{stops++;}};
  const r=render(4,undefined,6,{sensorApi:{id:{COMPASS:7},createSensor:()=>sensor},clock:{event:{MINUTEEND:3},utc:100000,addEventListener:(e,f)=>{assert.equal(e,3);timeout=f;},removeEventListener:(e,f)=>{assert.equal(e,3);assert.equal(f,timeout);clockStops++;}}});
  assert.equal(starts,0);r.face.testCompass();assert.equal(starts,1);
- const pointer=r.widgets.find(x=>x.type==="IMG_POINTER").opts;
- assert.equal(pointer.angle,137);assert.equal(pointer.center_x,240);assert.equal(pointer.center_y,240);
- angle=260;change();assert.ok(r.updates.some(u=>u.v&&u.v.angle===260));
+ const pointer=r.widgets.find(x=>x.type==="IMG"&&String(x.opts.src).startsWith("outdoor/compass/tri")).opts;
+ assert.equal(pointer.src,"outdoor/compass/tri27.png");assert.equal(pointer.x,366);assert.equal(pointer.y,376);assert.equal(pointer.w,32);assert.equal(pointer.h,32);
+ angle=260;change();assert.ok(r.updates.some(u=>u.v&&u.v.src==="outdoor/compass/tri52.png"&&u.v.x===19&&u.v.y===260));
  calibrated=false;change();assert.ok(r.updates.some(u=>u.deleted));
  timeout();assert.equal(stops,1);assert.equal(unsubscribes,1);assert.equal(clockStops,1);
  assert.ok(!r.face.compassActive);assert.equal(r.face.compassPointer,null);
@@ -111,16 +111,16 @@ test("bounded compass session uses calibrated angle and stops on timeout",()=>{
 test("invalid or uncalibrated sensor never renders an azimuth",()=>{
  let starts=0;const sensor={getStatus:()=>true,getDirectionAngle:()=>"INVALID",onChange:()=>{},offChange:()=>{},start:()=>{starts++;},stop:()=>{}};
  const r=render(4,undefined,6,{sensorApi:{id:{COMPASS:7},createSensor:()=>sensor},timer:{createTimer:()=>1,stopTimer:()=>{}}});
- r.face.testCompass();assert.equal(starts,1);assert.ok(!r.widgets.some(x=>x.type==="IMG_POINTER"));r.face.onDestroy();
+ r.face.testCompass();assert.equal(starts,1);assert.ok(!r.widgets.some(x=>x.type==="IMG"&&String(x.opts.src).startsWith("outdoor/compass/tri")));r.face.onDestroy();
 });
 
 test("legacy classic sensor accepts calibrated event angle, rejects invalid, cleans up",()=>{
  let listener,stopped=0,removed=0;
  const sensor={start(){},stop(){stopped++;},addEventListener(e,f){assert.equal(e,4);listener=f;},removeEventListener(e,f){assert.equal(e,4);assert.equal(f,listener);removed++;}};
  const r=render(4,undefined,6,{sensorApi:{id:{COMPASS:13},event:{CHANGE:4},createSensor:()=>sensor},timer:{createTimer:()=>9,stopTimer:()=>{}}});
- r.face.testCompass();assert.ok(!r.widgets.some(x=>x.type==="IMG_POINTER"));
+ r.face.testCompass();assert.ok(!r.widgets.some(x=>x.type==="IMG"&&String(x.opts.src).startsWith("outdoor/compass/tri")));
  listener({direction_angle:"135",calibration_status:1});
- assert.equal(r.widgets.find(x=>x.type==="IMG_POINTER").opts.angle,135);
+ assert.equal(r.widgets.find(x=>x.type==="IMG"&&String(x.opts.src).startsWith("outdoor/compass/tri")).opts.src,"outdoor/compass/tri27.png");
  listener({direction_angle:"INVALID",calibration_status:1});assert.equal(r.face.compassPointer,null);
  r.face.onDestroy();assert.equal(stopped,1);assert.equal(removed,1);
 });
@@ -143,4 +143,21 @@ test("clock deadline, repeat tap, pause and stale callbacks stop or ignore safel
  r.face.testCompass();assert.equal(stops,2);
  r.face.testCompass();r.widgets.find(w=>w.type==="WIDGET_DELEGATE").opts.pause_call();assert.equal(stops,3);
  assert.equal(removed,3);assert.equal(r.face.compassActive,false);
+});
+
+test("compass sprite assets and cardinal positions",()=>{
+ for(let i=0;i<72;i++){
+   const b=fs.readFileSync(path.join(assets,"outdoor","compass","tri"+i+".png"));
+   assert.equal(b.readUInt32BE(16),32);assert.equal(b.readUInt32BE(20),32);assert.equal(b[25],6);
+ }
+ let a=0,change;const sensor={start(){},stop(){},getStatus:()=>true,getDirectionAngle:()=>a,onChange(f){change=f;},offChange(){}};
+ const r=render(4,undefined,6,{sensorApi:{id:{COMPASS:13},createSensor:()=>sensor}});
+ r.face.testCompass();
+ const n=r.widgets.find(x=>x.type==="IMG"&&String(x.opts.src).startsWith("outdoor/compass/tri"));
+ assert.deepEqual([n.opts.x,n.opts.y,n.opts.src],[224,16,"outdoor/compass/tri0.png"]);
+ for(const [ang,x,y,index] of [[90,432,224,18],[180,224,432,36],[270,16,224,54],[359,220,16,0]]){
+  a=ang;change();const u=r.updates.filter(u=>u.type==="IMG"&&u.v&&u.v.src).at(-1).v;
+  assert.deepEqual([u.x,u.y,u.src],[x,y,"outdoor/compass/tri"+index+".png"]);
+ }
+ r.face.onDestroy();
 });
