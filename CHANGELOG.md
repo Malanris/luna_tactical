@@ -1,7 +1,7 @@
 # Changelog
 
-## 0.4.0 — Night Vision / AOD (test r17)
-- Separate low-pixel native AOD with hour and minute hands and white markers; r17 adds tritium-green hands.
+## 0.4.0 — Night Vision / AOD (test r18)
+- Separate low-pixel native AOD with hour and minute hands and normal-sized green/orange lume markers; r18 uses only luminous hand inserts.
 - No seconds, compass or sensor values in AOD. Real-device AOD test pending.
 
 ## 0.3.0 — Tactical Compass (2027-01-02)

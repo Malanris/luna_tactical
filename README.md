@@ -21,7 +21,7 @@
 3. `zeus login` (если требуется), затем `zeus preview -t "480x480-amazfit-t-rex-3-pro-48-mm"`.
 4. В Zepp откройте настройки часов → режим разработчика → сканирование QR. При необходимости используйте `--local` в одной сети.
 
-ZAB — пакет Zeus, не APK. AppId 28621, код версии 17 (test), совместимый классический API 1.x. Исходные PNG в Git; графика создана процедурно. `python tools/generate_assets.py --font <bold-ttf-with-Cyrillic>` с Pillow 13.0.0; `python tools/generate_compass_sprites.py` для указателей. Шрифт не распространяется в репозитории. Изображения в docs только иллюстративные, не используются в runtime.
+ZAB — пакет Zeus, не APK. AppId 28621, код версии 18 (test), совместимый классический API 1.x. Исходные PNG в Git; графика создана процедурно. `python tools/generate_assets.py --font <bold-ttf-with-Cyrillic>` с Pillow 13.0.0; `python tools/generate_compass_sprites.py` для указателей. Шрифт не распространяется в репозитории. Изображения в docs только иллюстративные, не используются в runtime.
 
 ## English
 Original analog watchface for Amazfit T-Rex 3 Pro 48 mm. Native time, date, weekday, weather, altitude and battery. Tap the dial center for a bounded, calibrated north indicator; tap again to stop. Invalid data never fabricates a bearing. No periodic timers, fake live values, network access or telemetry. Compass drawing and north direction were physically confirmed; r15 is owner-approved for release; r16 introduces AOD on the test branch. Long-term battery life is not measured. Build using the steps above.
@@ -44,3 +44,6 @@ Black background, narrow hour markers and native tritium-green hour/minute hands
 
 ### Revision 17
 AOD hands now use a tritium-style green edge and pale green core; the white hour marks and black background remain. No expanded glow, no seconds, no extra data.
+
+### Revision 18
+AOD now reproduces only the ordinary dial's luminous capsules and the actual green inserts inside its hour/minute hands. Same capsule widths, lengths, colors and positioning, including the double orange 12 o'clock marker. No hand bodies, tips, hub, glow halo, seconds or complications. Physical check pending.

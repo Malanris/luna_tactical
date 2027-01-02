@@ -16,7 +16,7 @@ function render(lang=4,types={ALTITUDE:41,WEATHER_CURRENT:11,ALTIMETER:24,BATTER
   return {widgets,updates,logs,face,reads:()=>reads};
 }
 test("version, tested runtime and all Rocky target IDs",()=>{
-  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.4.0");assert.equal(manifest.app.version.code,17);
+  assert.equal(manifest.app.appId,28621);assert.equal(manifest.app.version.name,"0.4.0");assert.equal(manifest.app.version.code,18);
   assert.equal(manifest.runtime.apiVersion.compatible,"1.0.0");
   assert.equal(manifest.targets[target].designWidth,480);assert.deepEqual(manifest.targets[target].platforms.map(p=>p.deviceSource),[10551552,10551553,10551555]);
 });
@@ -176,10 +176,10 @@ test("invisible central tap toggles compass, no diagnostic button text or duplic
  r.face.onDestroy();assert.equal(stops,1);
 });
 
-test("AOD contains only black background, markers, hour/minute hands and hub",()=>{
+test("AOD contains only black background, lume markers and hour/minute inserts",()=>{
  const r=render();assert.equal(manifest.targets[target].module.watchface.lockscreen,1);
  const aod=r.widgets.filter(x=>x.opts.show_level===2);
- assert.deepEqual(aod.map(x=>x.type),["FILL_RECT","IMG","TIME_POINTER","IMG"]);
+ assert.deepEqual(aod.map(x=>x.type),["FILL_RECT","IMG","TIME_POINTER"]);
  assert.equal(aod[0].opts.color,0);
  const hand=aod[2].opts;assert.equal(hand.hour_path,"aod/hour.png");assert.equal(hand.minute_path,"aod/minute.png");assert.ok(!Object.keys(hand).some(k=>k.startsWith("second")));
  for(const k of ["hour","minute"]){

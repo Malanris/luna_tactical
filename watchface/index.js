@@ -195,7 +195,6 @@ WatchFace({
       hour_centerX:240,hour_centerY:240,hour_posX:21,hour_posY:132,hour_path:"aod/hour.png",
       minute_centerX:240,minute_centerY:240,minute_posX:19,minute_posY:172,minute_path:"aod/minute.png"
     });
-    aodWidget("IMG",{x:227,y:227,w:26,h:26,src:"aod/hub.png"});
     this.compassDelegate=normalWidget("WIDGET_DELEGATE",{resume_call:()=>{if(onAodScreen())this.stopCompass();},pause_call:()=>this.stopCompass("CMP: OFF")});
     // Transparent central tap target, separate from the weather/date/altitude areas.
     this.compassButton=normalWidget("BUTTON",{x:188,y:219,w:104,h:42,text:"",
