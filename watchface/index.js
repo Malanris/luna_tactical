@@ -1,4 +1,4 @@
-// Luna Tactical 0.2.0: native Zepp watchface widgets; no periodic timers.
+// Luna Tactical 0.3.0: on-demand compass; no periodic timers.
 // SPDX-License-Identifier: GPL-3.0-or-later
 function images(prefix, count) {
   const result = [];
@@ -44,8 +44,107 @@ function addJump(name,x,y,w,h) {
   const type = dataType(name);
   if (type !== null) normalWidget("IMG_CLICK",{x:x,y:y,w:w,h:h,src:name==="BATTERY"?"outdoor/click-battery.png":"outdoor/click-panel.png",type:type});
 }
+// Experimental classic-watchface sensor capability probe. No numeric sensor IDs,
+ // no mini-app imports, and no bearing unless the sensor returns a calibrated angle.
+function compassOptions(angle) {
+  // The IMG widget can move via MORE; no undocumented native pointer type or
+  // rotation pivot outside a sprite. Each small PNG is pre-rotated by 5 degrees.
+  const index=Math.round(angle/5)%72;
+  const rad=angle*Math.PI/180;
+  return {src:"outdoor/compass/tri"+index+".png",
+    x:Math.round(240+208*Math.sin(rad)-16),
+    y:Math.round(240-208*Math.cos(rad)-16),w:32,h:32};
+}
+function compassAngle(sensor,legacy,event) {
+  try {
+    const reading=legacy?(event||sensor):null;
+    const status=legacy?reading.calibration_status:sensor.getStatus();
+    if(status!==true&&status!==1)return null;
+    let a=legacy?reading.direction_angle:sensor.getDirectionAngle();
+    // A strict numeric string is valid; placeholders and arbitrary text are not.
+    if(typeof a==="string"&&/^\d{1,3}(?:\.\d+)?$/.test(a))a=Number(a);
+    return typeof a==="number"&&Number.isFinite(a)&&a>=0&&a<=360?a%360:null;
+  }catch(_){return null;}
+}
 WatchFace({
-  onInit() {},
+  onInit() {this.compass=null;this.compassPointer=null;this.compassLast=null;this.compassButton=null;this.compassListener=null;this.compassClock=null;this.compassClockEvent=null;this.compassClockListener=null;this.compassDeadline=null;this.compassDelegate=null;this.compassActive=false;this.compassLegacy=false;this.compassEvent=null;},
+  compassLabel(text) {
+    log(text);
+  },
+  clearCompassPointer() {
+    this.compassLast=null;
+    if(this.compassPointer){try{hmUI.deleteWidget(this.compassPointer);}catch(_){}this.compassPointer=null;}
+  },
+  updateCompass(event) {
+    if(!this.compassActive)return;
+    // The clock's MINUTEEND event is the independent cutoff, including if the
+    // compass does not send readings. Moving the watch also checks a 15s deadline.
+    const now=this.compassClock&&this.compassClock.utc;
+    if(typeof now==="number"&&this.compassDeadline!==null&&now>=this.compassDeadline){this.stopCompass("CMP: OFF");return;}
+    const a=compassAngle(this.compass,this.compassLegacy,event);
+    if(a===null){this.clearCompassPointer();this.compassLabel("CMP: CALIBRATE");return;}
+    // The sensor heading is clockwise from north. North in the watch's
+    // coordinate system is the inverse rotation, not the heading itself.
+    const opts=compassOptions((360-a)%360);
+    const key=opts.src+":"+opts.x+":"+opts.y;
+    if(this.compassPointer&&this.compassLast===key)return; // no redundant pixel updates.
+    try{
+      if(this.compassPointer)this.compassPointer.setProperty(hmUI.prop.MORE,opts);
+      else this.compassPointer=normalWidget("IMG",opts);
+      if(this.compassPointer)this.compassLast=key;else this.compassLabel("CMP: NO POINTER");
+    }catch(_){this.clearCompassPointer();this.compassLabel("CMP: UI ERROR");}
+  },
+  stopCompass(label) {
+    this.compassActive=false;
+    const clock=this.compassClock, minute=this.compassClockEvent, stop=this.compassClockListener;
+    this.compassClock=null;this.compassClockListener=null;this.compassClockEvent=null;this.compassDeadline=null;
+    if(clock&&stop){try{clock.removeEventListener(minute,stop);}catch(_){}}
+    if(this.compass){try{if(this.compassListener){if(this.compassLegacy)this.compass.removeEventListener(this.compassEvent,this.compassListener);else this.compass.offChange(this.compassListener);}}catch(_){}try{this.compass.stop();}catch(_){}}
+    this.compass=null;this.compassListener=null;this.compassLegacy=false;this.compassEvent=null;this.clearCompassPointer();
+    if(label)this.compassLabel(label);
+  },
+  testCompass() {
+    if(this.compassActive){this.stopCompass("CMP: OFF");return;}
+    try{
+      if(typeof hmSensor==="undefined"||!hmSensor.id||typeof hmSensor.id.COMPASS!=="number"){
+        this.compassLabel("CMP: NO SENSOR");return;
+      }
+      if(!this.compassDelegate||typeof hmUI.deleteWidget!=="function"||!hmUI.prop||typeof hmUI.prop.MORE==="undefined"){
+        this.compassLabel("CMP: NO LIFECYCLE");return;
+      }
+      // Both known object shapes are probed, without importing mini-app modules or
+      // guessing numeric sensor IDs. The legacy property/event shape is experimental.
+      const sensor=hmSensor.createSensor(hmSensor.id.COMPASS);
+      if(!sensor||typeof sensor.start!=="function"||typeof sensor.stop!=="function"){
+        this.compassLabel("CMP: NO API");return;
+      }
+      const methods=["getStatus","getDirectionAngle","onChange","offChange"].every(k=>typeof sensor[k]==="function");
+      const event=hmSensor.event&&hmSensor.event.CHANGE!==undefined?hmSensor.event.CHANGE:(sensor.event&&sensor.event.CHANGE);
+      const legacy=event!==undefined&&event!==null&&typeof sensor.addEventListener==="function"&&typeof sensor.removeEventListener==="function";
+      if(!legacy&&!methods){this.compassLabel("CMP: NO API");return;}
+      // Revision 11 returned NO TIMER despite the documented fourth argument.
+      // Use the native TIME event instead, and never start without a cleanup path.
+      if(typeof hmSensor.id.TIME!=="number"){this.compassLabel("CMP: NO CLOCK");return;}
+      const clock=hmSensor.createSensor(hmSensor.id.TIME);
+      const minute=clock&&clock.event&&clock.event.MINUTEEND!==undefined?clock.event.MINUTEEND:(hmSensor.event&&hmSensor.event.MINUTEEND);
+      if(!clock||minute===undefined||minute===null||typeof clock.addEventListener!=="function"||typeof clock.removeEventListener!=="function"){
+        this.compassLabel("CMP: NO CLOCK");return;
+      }
+      this.compass=sensor;this.compassActive=true;this.compassLegacy=legacy;this.compassEvent=event;
+      this.compassClock=clock;this.compassClockEvent=minute;
+      const now=clock.utc;this.compassDeadline=typeof now==="number"&&Number.isFinite(now)?now+15000:null;
+      const stop=()=>{if(this.compassClockListener===stop)this.stopCompass("CMP: OFF");};
+      this.compassClockListener=stop;
+      clock.addEventListener(minute,stop);
+      if(!this.compassActive)return;
+      const listener=(reading)=>{if(this.compassListener===listener)this.updateCompass(reading);};
+      this.compassListener=listener;
+      if(this.compassLegacy)sensor.addEventListener(this.compassEvent,listener);else sensor.onChange(listener);
+      if(!this.compassActive)return;
+      sensor.start();
+      this.updateCompass();
+    }catch(_){this.stopCompass("CMP: ERROR");}
+  },
   build() {
     normalWidget("FILL_RECT",{x:0,y:0,w:480,h:480,color:0x20271c,radius:240});
     let language="en";
@@ -76,8 +175,12 @@ WatchFace({
       second_centerX:240,second_centerY:240,second_posX:10,second_posY:193,second_path:"second.png"
     });
     normalWidget("IMG",{x:227,y:227,w:26,h:26,src:"hub.png"});
+    this.compassDelegate=normalWidget("WIDGET_DELEGATE",{resume_call:()=>{},pause_call:()=>this.stopCompass("CMP: OFF")});
+    // Transparent central tap target, separate from the weather/date/altitude areas.
+    this.compassButton=normalWidget("BUTTON",{x:188,y:219,w:104,h:42,text:"",
+      normal_src:"outdoor/click-panel.png",press_src:"outdoor/click-panel.png",click_func:()=>this.testCompass()});
   },
-  onDestroy() {}
+  onDestroy() {this.stopCompass();this.compassButton=null;this.compassDelegate=null;}
 });
 
 

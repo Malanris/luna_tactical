@@ -5,8 +5,8 @@
     "appName": "Luna Tactical",
     "appType": "watchface",
     "version": {
-      "code": 9,
-      "name": "0.2.0"
+      "code": 15,
+      "name": "0.3.0"
     },
     "icon": "icon.png",
     "vender": "Luna",
