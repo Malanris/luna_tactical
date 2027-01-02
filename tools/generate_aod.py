@@ -24,9 +24,11 @@ def hand(w,h,pivot,length,width,name):
     im=make(w,h);d=ImageDraw.Draw(im);c=w/2;a=width/2
     shape=[(c,pivot-length),(c+a,pivot-length+17),(c+a*.86,pivot-28),(c+4,pivot+8),(c-4,pivot+8),(c-a*.86,pivot-28),(c-a,pivot-length+17)]
     d.polygon([point(*p) for p in shape],fill="#000000")
-    # Preserve the full normal silhouette/pivot, inset the bright white strokes.
-    d.line([point(c,pivot-length+14),point(c,pivot-16)],fill="#ffffff",width=5*S)
-    d.polygon([point(c,pivot-length+3),point(c-5,pivot-length+21),point(c+5,pivot-length+21)],fill="#ffffff")
+    # Tritium-like green edge with a luminous core; no expanded ambient glow.
+    d.line([point(c,pivot-length+14),point(c,pivot-16)],fill="#5cb337",width=5*S)
+    d.line([point(c,pivot-length+14),point(c,pivot-16)],fill="#b7f47b",width=3*S)
+    d.polygon([point(c,pivot-length+3),point(c-5,pivot-length+21),point(c+5,pivot-length+21)],fill="#8bdb55")
+    d.polygon([point(c,pivot-length+7),point(c-2.1,pivot-length+18),point(c+2.1,pivot-length+18)],fill="#c8ff94")
     return save(im,name)
 hr=hand(42,151,132,124,26,"hour.png")
 mn=hand(38,191,172,164,22,"minute.png")
@@ -41,7 +43,11 @@ for im,pivot,angle in [(hr,132,304.5),(mn,172,54)]:preview.alpha_composite(rotat
 preview.alpha_composite(h,(227,227))
 preview.convert("RGB").save(ROOT/"docs"/"preview-aod.png",optimize=True)
 # Conservative upper bound: add lit counts and allow 3x for rotation/resampling.
-def bright(im): return sum(1 for r,g,b,a in im.getdata() if a and max(r,g,b)>0)
+def bright(im): return sum(1 for r,g,b,a in im.get_flattened_data() if a and max(r,g,b)>0)
 bound=bright(m)+3*(bright(hr)+bright(mn))+bright(h)
 assert bound<23040, bound
+for needle in (hr,mn):
+    lit=[(r,g,b) for r,g,b,a in needle.get_flattened_data() if a>200 and g>64]
+    assert lit and all(g>r and g>b for r,g,b in lit), "Non-green lit hand pixel"
+
 print(f"Conservative AOD lit pixel upper bound {bound} / 230400 ({bound/2304:.2f}%)")
