@@ -1,4 +1,4 @@
-// Luna Tactical 0.3.0: on-demand compass; no periodic timers.
+// Luna Tactical 0.4.0: native AOD and on-demand compass; no periodic timers.
 // SPDX-License-Identifier: GPL-3.0-or-later
 function images(prefix, count) {
   const result = [];
@@ -16,6 +16,17 @@ function normalWidget(kind, options) {
     if (typeof hmUI.widget[kind] === "undefined") return null;
     return hmUI.createWidget(hmUI.widget[kind], options);
   } catch (e) { log(kind + " failed: " + String(e)); return null; }
+}
+function aodWidget(kind,options) {
+  try {
+    if(!hmUI.show_level||typeof hmUI.show_level.ONLY_AOD==="undefined"||typeof hmUI.widget[kind]==="undefined")return null;
+    options.show_level=hmUI.show_level.ONLY_AOD;
+    return hmUI.createWidget(hmUI.widget[kind],options);
+  }catch(e){log("AOD "+kind+" failed: "+String(e));return null;}
+}
+function onAodScreen(){
+  try{return !!hmSetting.screen_type&&typeof hmSetting.screen_type.AOD!=="undefined"&&
+    typeof hmSetting.getScreenType==="function"&&hmSetting.getScreenType()===hmSetting.screen_type.AOD;}catch(_){return false;}
 }
 function dataType(name) {
   try {
@@ -77,6 +88,7 @@ WatchFace({
   },
   updateCompass(event) {
     if(!this.compassActive)return;
+    if(onAodScreen()){this.stopCompass("CMP: OFF");return;}
     // The clock's MINUTEEND event is the independent cutoff, including if the
     // compass does not send readings. Moving the watch also checks a 15s deadline.
     const now=this.compassClock&&this.compassClock.utc;
@@ -104,6 +116,7 @@ WatchFace({
     if(label)this.compassLabel(label);
   },
   testCompass() {
+    if(onAodScreen()){this.stopCompass();return;}
     if(this.compassActive){this.stopCompass("CMP: OFF");return;}
     try{
       if(typeof hmSensor==="undefined"||!hmSensor.id||typeof hmSensor.id.COMPASS!=="number"){
@@ -175,7 +188,15 @@ WatchFace({
       second_centerX:240,second_centerY:240,second_posX:10,second_posY:193,second_path:"second.png"
     });
     normalWidget("IMG",{x:227,y:227,w:26,h:26,src:"hub.png"});
-    this.compassDelegate=normalWidget("WIDGET_DELEGATE",{resume_call:()=>{},pause_call:()=>this.stopCompass("CMP: OFF")});
+    // AOD gets a separate native hour/minute-only layer, never data/seconds/compass.
+    aodWidget("FILL_RECT",{x:0,y:0,w:480,h:480,color:0x000000});
+    aodWidget("IMG",{x:0,y:0,w:480,h:480,src:"aod/marks.png"});
+    aodWidget("TIME_POINTER",{
+      hour_centerX:240,hour_centerY:240,hour_posX:21,hour_posY:132,hour_path:"aod/hour.png",
+      minute_centerX:240,minute_centerY:240,minute_posX:19,minute_posY:172,minute_path:"aod/minute.png"
+    });
+    aodWidget("IMG",{x:227,y:227,w:26,h:26,src:"aod/hub.png"});
+    this.compassDelegate=normalWidget("WIDGET_DELEGATE",{resume_call:()=>{if(onAodScreen())this.stopCompass();},pause_call:()=>this.stopCompass("CMP: OFF")});
     // Transparent central tap target, separate from the weather/date/altitude areas.
     this.compassButton=normalWidget("BUTTON",{x:188,y:219,w:104,h:42,text:"",
       normal_src:"outdoor/click-panel.png",press_src:"outdoor/click-panel.png",click_func:()=>this.testCompass()});

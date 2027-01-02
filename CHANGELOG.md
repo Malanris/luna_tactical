@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 — Night Vision / AOD (test r16)
+- Separate low-pixel native AOD with hour and minute hands and white markers.
+- No seconds, compass or sensor values in AOD. Real-device AOD test pending.
+
 ## 0.3.0 — Tactical Compass (2027-01-02)
 - On-demand real calibrated compass, orange triangle pointing north.
 - Tap center to toggle; stop automatically, on navigation or destruction.
