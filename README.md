@@ -71,3 +71,6 @@ Revision 12 physically confirmed changing compass degrees on T-Rex 3 Pro 48 mm, 
 
 ### Revision 14
 The owner confirmed that r13 drew and moved the triangle. The triangle now indicates north relative to the watch, using (360 - heading) % 360, while the diagnostic degrees retain the unmodified heading. Hardware comparison against the native compass is still pending.
+
+### Revision 15
+The owner confirmed r14 points correctly toward north. Tap the dial center to turn the compass on and tap again to disable it. The diagnostic button and degrees are removed, preserving the face design. The sensor still stops automatically at the clock cutoff, on pause or destruction; identical indicator positions are not redrawn. No continuous/background compass, no measured battery-life claim. Physical tap verification pending.

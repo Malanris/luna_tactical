@@ -1,4 +1,4 @@
-// Luna Tactical 0.3.0 (compass capability test): native Zepp watchface widgets; no periodic timers.
+// Luna Tactical 0.3.0: on-demand compass; no periodic timers.
 // SPDX-License-Identifier: GPL-3.0-or-later
 function images(prefix, count) {
   const result = [];
@@ -67,12 +67,12 @@ function compassAngle(sensor,legacy,event) {
   }catch(_){return null;}
 }
 WatchFace({
-  onInit() {this.compass=null;this.compassPointer=null;this.compassButton=null;this.compassListener=null;this.compassClock=null;this.compassClockEvent=null;this.compassClockListener=null;this.compassDeadline=null;this.compassDelegate=null;this.compassActive=false;this.compassLegacy=false;this.compassEvent=null;},
+  onInit() {this.compass=null;this.compassPointer=null;this.compassLast=null;this.compassButton=null;this.compassListener=null;this.compassClock=null;this.compassClockEvent=null;this.compassClockListener=null;this.compassDeadline=null;this.compassDelegate=null;this.compassActive=false;this.compassLegacy=false;this.compassEvent=null;},
   compassLabel(text) {
     log(text);
-    try{if(this.compassButton)this.compassButton.setProperty(hmUI.prop.MORE,{x:157,y:372,w:166,h:32,text:text});}catch(_){}
   },
   clearCompassPointer() {
+    this.compassLast=null;
     if(this.compassPointer){try{hmUI.deleteWidget(this.compassPointer);}catch(_){}this.compassPointer=null;}
   },
   updateCompass(event) {
@@ -80,16 +80,18 @@ WatchFace({
     // The clock's MINUTEEND event is the independent cutoff, including if the
     // compass does not send readings. Moving the watch also checks a 15s deadline.
     const now=this.compassClock&&this.compassClock.utc;
-    if(typeof now==="number"&&this.compassDeadline!==null&&now>=this.compassDeadline){this.stopCompass("CMP: TAP TEST");return;}
+    if(typeof now==="number"&&this.compassDeadline!==null&&now>=this.compassDeadline){this.stopCompass("CMP: OFF");return;}
     const a=compassAngle(this.compass,this.compassLegacy,event);
     if(a===null){this.clearCompassPointer();this.compassLabel("CMP: CALIBRATE");return;}
     // The sensor heading is clockwise from north. North in the watch's
     // coordinate system is the inverse rotation, not the heading itself.
     const opts=compassOptions((360-a)%360);
+    const key=opts.src+":"+opts.x+":"+opts.y;
+    if(this.compassPointer&&this.compassLast===key)return; // no redundant pixel updates.
     try{
       if(this.compassPointer)this.compassPointer.setProperty(hmUI.prop.MORE,opts);
       else this.compassPointer=normalWidget("IMG",opts);
-      this.compassLabel(this.compassPointer?"CMP: "+Math.round(a)+"°":"CMP: NO POINTER");
+      if(this.compassPointer)this.compassLast=key;else this.compassLabel("CMP: NO POINTER");
     }catch(_){this.clearCompassPointer();this.compassLabel("CMP: UI ERROR");}
   },
   stopCompass(label) {
@@ -102,7 +104,7 @@ WatchFace({
     if(label)this.compassLabel(label);
   },
   testCompass() {
-    if(this.compassActive){this.stopCompass("CMP: TAP TEST");return;}
+    if(this.compassActive){this.stopCompass("CMP: OFF");return;}
     try{
       if(typeof hmSensor==="undefined"||!hmSensor.id||typeof hmSensor.id.COMPASS!=="number"){
         this.compassLabel("CMP: NO SENSOR");return;
@@ -131,7 +133,7 @@ WatchFace({
       this.compass=sensor;this.compassActive=true;this.compassLegacy=legacy;this.compassEvent=event;
       this.compassClock=clock;this.compassClockEvent=minute;
       const now=clock.utc;this.compassDeadline=typeof now==="number"&&Number.isFinite(now)?now+15000:null;
-      const stop=()=>{if(this.compassClockListener===stop)this.stopCompass("CMP: TAP TEST");};
+      const stop=()=>{if(this.compassClockListener===stop)this.stopCompass("CMP: OFF");};
       this.compassClockListener=stop;
       clock.addEventListener(minute,stop);
       if(!this.compassActive)return;
@@ -173,8 +175,10 @@ WatchFace({
       second_centerX:240,second_centerY:240,second_posX:10,second_posY:193,second_path:"second.png"
     });
     normalWidget("IMG",{x:227,y:227,w:26,h:26,src:"hub.png"});
-    this.compassDelegate=normalWidget("WIDGET_DELEGATE",{resume_call:()=>{},pause_call:()=>this.stopCompass("CMP: TAP TEST")});
-    this.compassButton=normalWidget("BUTTON",{x:157,y:372,w:166,h:32,text:"CMP: TAP TEST",normal_color:0x151912,press_color:0x30392c,color:0xff8d32,text_size:17,radius:4,click_func:()=>this.testCompass()});
+    this.compassDelegate=normalWidget("WIDGET_DELEGATE",{resume_call:()=>{},pause_call:()=>this.stopCompass("CMP: OFF")});
+    // Transparent central tap target, separate from the weather/date/altitude areas.
+    this.compassButton=normalWidget("BUTTON",{x:188,y:219,w:104,h:42,text:"",
+      normal_src:"outdoor/click-panel.png",press_src:"outdoor/click-panel.png",click_func:()=>this.testCompass()});
   },
   onDestroy() {this.stopCompass();this.compassButton=null;this.compassDelegate=null;}
 });
