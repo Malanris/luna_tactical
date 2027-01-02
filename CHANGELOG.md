@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.4.0 — Night Vision / AOD (test r18)
+## 0.4.0 — Night Vision / AOD (2027-01-02)
 - Separate low-pixel native AOD with hour and minute hands and normal-sized green/orange lume markers; r18 uses only luminous hand inserts.
-- No seconds, compass or sensor values in AOD. Real-device AOD test pending.
+- No seconds, compass or sensor values in AOD. Owner-approved r18 on T-Rex 3 Pro 48 mm; 18 automated tests passed. Verified system Night Display, no duplicate custom red theme. Battery life not measured.
 
 ## 0.3.0 — Tactical Compass (2027-01-02)
 - On-demand real calibrated compass, orange triangle pointing north.
